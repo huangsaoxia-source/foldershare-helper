@@ -50,7 +50,7 @@ class UiCheck{
   Check(!Get<Button>("drop").Enabled,"no destructive action without selection");
   var info=a.GetType("ReleaseInfo");
   object r=Activator.CreateInstance(info);
-  info.GetField("Version").SetValue(r,new Version("6.1.1"));
+  info.GetField("Version").SetValue(r,new Version("6.1.2"));
   info.GetField("Source").SetValue(r,"https://cnb.cool/");
   info.GetField("Notes").SetValue(r,"演示更新说明（仅作界面示例）\r\n\r\n• 改进文件夹选择体验\r\n• 优化连接提示\r\n• 保留原有共享与映射");
   info.GetField("Date").SetValue(r,"2026-12-26");

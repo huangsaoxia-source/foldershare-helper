@@ -12,6 +12,13 @@ public class Channel{
     public const string Config="update.ini",Exe="网络盘助手.exe",Guide="使用教程.html";
     public static string Current {get{return Assembly.GetExecutingAssembly().GetName().Version.ToString(3);}}
     public string Github,Cnb,Key;
+    public static Channel Official(){
+        return new Channel{
+            Github="https://github.com/huangsaoxia-source/foldershare-helper",
+            Cnb="https://cnb.cool/huangshaoxia/foldershare-helper",
+            Key="BgIAAACkAABSU0ExAAwAAAEAAQApYiIR3x6imcfv4K9xpl0kP2eF4E0wwCZYXeImbySTm2Us7D9ATgKhTCXpg2hiu9UvBqDW+sLpMBVWfMOQTFrkdw+Rj3OtaTAUXls+iEezSarcwM/dWqSjR6U4GVpGqASiwaqewTj59OOn+9pB0qKoFZVfQ2nImzGsHTihvPfFvWciKeW0S6hCj9jrsfjY2gatE9yjDKo4V/XcuKuQ2mnHzcv3Ec8TSjhQnfFXSVFjmNntysSsuaGz3eu88Kb/7ALAG+CigWYh85xNTzerk4so1ddyaYFGnN7u9aENnvGAT8wMB/D/rSywQny1N56zQIC2ZTqk+fnJhZ643H1i56lMJSgQLaOn6LgXnLJiAo0rvir3tT3lRRxOcSIPtOz+qKp1rksKo1i4B9Q3amc2aligVn1ozBVxzzj1ycJyhriTQkq4dTZmaj+JJNla52l0g/Bcd57bPeu6njjt6cDrCSI3Nfxi1sv1dkn6IajdxdOeLifMoBObk7tX/IlPJl2o7Ls="
+        };
+    }
     public string Settings(){return "GitHub="+Github+"\r\nCNB="+Cnb+"\r\nPublicKey="+Key+"\r\n";}
     public static Channel Read(string input){
         var c=new Channel();

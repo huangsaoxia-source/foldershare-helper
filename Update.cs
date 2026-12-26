@@ -32,14 +32,15 @@ static class Updater{
     }
     public static ReleaseInfo Latest(Channel channel){return SelectSource(channel,Get);}
     public static ReleaseInfo SelectSource(Channel channel,Func<string,int,byte[]> fetch){
-        var errors=new List<string>();
+        var errors=new List<string>();ReleaseInfo previous=null;
         foreach(var src in channel.Sources()){
             try{
                 var info=ReleaseInfo.Verify(Encoding.UTF8.GetString(fetch(src+"latest.txt?t="+DateTime.UtcNow.Ticks,65536)),channel.Key,src);
-                if(info.Version<new Version(Channel.Current))throw new Exception("镜像版本落后于已安装的版本。");
+                if(info.Version<new Version(Channel.Current)){if(previous==null||info.Version>previous.Version)previous=info;continue;}
                 return info;
             }catch(Exception ex){errors.Add((src.Contains("cnb.cool/")?"CNB":"GitHub")+"  "+ex.Message);}
         }
+        if(previous!=null)return previous;
         throw new Exception("无法验证发布信息。"+String.Join("  ",errors));
     }
     public static byte[][] Download(Channel c,ReleaseInfo v){return FetchPackage(c,v,Get);}
@@ -119,20 +120,15 @@ partial class Window{
     }
     async void CheckUpdate(bool manual){
         if(checking||busy||IsDisposed)return;
-        var file=Path.Combine(Application.StartupPath,Channel.Config);
-        if(!File.Exists(file)){
-            if(manual)MessageBox.Show(this,"当前版本 "+Channel.Current+"。尚未绑定发布仓库。\r\n请向发布者索取包含 update.ini 的正式包，完整解压后再试。","检查更新");
-            return;
-        }
         checking=true;updateButton.Text="检查中…";updateButton.Enabled=false;
         try{
-            channel=Channel.Read(File.ReadAllText(file));
+            channel=Channel.Official();
             var latest=await Task.Run(()=>Updater.Latest(channel));
             if(IsDisposed)return;
             if(latest.Version>new Version(Channel.Current)){
                 pending=latest;
                 if(!busy&&Enabled)Offer();
-            }else if(manual)Note("当前版本 "+Channel.Current+"，可用更新源没有更高版本。");
+            }else if(manual)Note("当前版本 "+Channel.Current+"，"+(latest.Source.Contains("cnb.cool/")?"CNB Raw":"GitHub Raw")+" 已验证，暂无更高版本。");
             else tips.SetToolTip(updateButton,"已检查，当前版本 "+Channel.Current);
         }catch(Exception e){
             if(!IsDisposed){tips.SetToolTip(updateButton,e.Message);if(manual)MessageBox.Show(this,e.Message,"检查更新未完成");}
