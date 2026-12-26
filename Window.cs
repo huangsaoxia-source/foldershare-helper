@@ -9,7 +9,11 @@ using System.Threading.Tasks;
 
 partial class Window:Form{
     static readonly Color Ink=Color.FromArgb(23,50,68),Teal=Color.FromArgb(0,112,101),Pale=Color.FromArgb(230,244,240),Muted=Color.FromArgb(73,97,110);
-    Panel target,use,pub,tools,advanced,area;
+    Panel target,use,pub,tools,advanced,area,header,footer;
+    Label updateStatus,empty;
+    Button inspectButton,guideButton,refresh;
+    Panel indicator;
+    bool ready;
     Button tabUse,tabPub,fold,copy,how,unc,open,drop,retry,details,shareBtn;
     TextBox path,user,password,folder,name,account,secret,confirm;
     CheckBox remember,reconnect,store,newAccount,write,sync,allow,find,print;
@@ -42,27 +46,71 @@ partial class Window:Form{
         return b;
     }
     void PaintButton(Button b,bool on){
-        b.BackColor=on?Teal:Color.FromArgb(233,240,244);b.ForeColor=on?Color.White:Ink;
+        b.BackColor=on?Teal:Color.FromArgb(237,243,246);b.ForeColor=on?Color.White:Ink;
         b.FlatAppearance.MouseOverBackColor=on?Color.FromArgb(0,92,84):Color.FromArgb(215,229,235);
     }
+    void Navigation(Button button,bool active){
+        button.BackColor=Color.White;button.ForeColor=active?Teal:Muted;
+        button.FlatAppearance.MouseOverBackColor=Color.FromArgb(242,248,247);
+        button.FlatAppearance.MouseDownBackColor=Pale;
+    }
+    void BottomLink(Button b){
+        b.BackColor=Color.White;b.ForeColor=Muted;
+        b.FlatAppearance.MouseOverBackColor=Pale;
+        b.Anchor=AnchorStyles.Right|AnchorStyles.Top;
+    }
+    void LayoutShell(){
+        if(!ready)return;
+        int left=Math.Max(14,(area.ClientSize.Width-774)/2);
+        int offset=area.AutoScrollPosition.Y;
+        int xpos=left+area.AutoScrollPosition.X;
+        use.Left=pub.Left=tools.Left=xpos;
+        int extra=Math.Max(0,area.ClientSize.Height-((sharing?pub.Height:use.Height)+14+14+232+14));
+        tools.Height=232+extra;
+        rows.Height=119+extra-(status.Text.Length>0?45:0);status.Top=rows.Bottom+2;
+        empty.Top=rows.Top+42+extra/2;
+        open.Top=retry.Top=details.Top=drop.Top=tools.Height-50;
+        area.AutoScrollMinSize=new Size(802,tools.Bottom-offset+14);
+    }
+    void Brand(object sender,PaintEventArgs e){
+        var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        using(var fill=new SolidBrush(Teal))using(var pen=new Pen(Teal,2.3f)){
+            g.DrawLines(pen,new[]{new Point(24,32),new Point(29,20),new Point(49,20),new Point(54,32)});
+            g.FillRectangle(fill,23,31,32,12);
+            g.FillEllipse(Brushes.White,45,35,4,4);
+            g.DrawLine(pen,39,43,39,48);g.DrawLine(pen,30,48,48,48);
+        }
+    }
+    void UpdateHint(string text,string detail=null){
+        updateStatus.Text=text;tips.SetToolTip(updateStatus,detail??text);
+    }
     public Window(){
-        Text="网络盘助手 "+Channel.Current;Font=new Font("Microsoft YaHei UI",10);ForeColor=Ink;BackColor=Color.FromArgb(242,246,248);
+        Text="网络盘助手 1.0";Font=new Font("Microsoft YaHei UI",10);ForeColor=Ink;BackColor=Color.FromArgb(240,244,247);
         StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.None;
-        ClientSize=new Size(840,716);MinimumSize=new Size(580,490);
+        ClientSize=new Size(822,696);MinimumSize=new Size(660,495);
         area=new Panel{Dock=DockStyle.Fill,AutoScroll=true};Controls.Add(area);
-        target=area;
-        var header=Put(new Panel{BackColor=Ink},0,0,824,61);target=header;header.Width=area.ClientSize.Width;header.Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right;
-        var title=L("网络盘助手",24,8,190,44,true);title.ForeColor=Color.White;title.Font=new Font(Font.FontFamily,16,FontStyle.Bold);
-        L(Channel.Current,155,17,79).ForeColor=Color.LightBlue;
-        tabUse=B("我要使用",237,11,113,()=>Switch(false),true,39);
-        tabPub=B("我要分享",356,11,113,()=>Switch(true),false,39);
-        B("检测环境",485,12,100,Inspect);
-        B("使用教程",590,12,100,Guide);
-        updateButton=B("检查更新",695,12,100,()=>CheckUpdate(true));
-        target=area;use=Put(new Panel{BackColor=Color.White},18,76,774,283);
-        pub=Put(new Panel{BackColor=Color.White,Visible=false},18,76,774,296);
-        tools=Put(new Panel{BackColor=Color.White},18,372,774,302);
-        BuildUse();BuildShare();BuildList();
+        header=new Panel{Dock=DockStyle.Top,Height=66,BackColor=Color.White};Controls.Add(header);
+        footer=new Panel{Dock=DockStyle.Bottom,Height=48,BackColor=Color.White};Controls.Add(footer);
+        target=header;
+        header.Paint+=Brand;
+        var title=L("网络盘助手",66,10,177,44,true);title.Font=new Font(Font.FontFamily,15,FontStyle.Bold);
+        tabUse=B("我要使用",header.Width-272,9,120,()=>Switch(false),false,47);
+        tabPub=B("我要分享",header.Width-140,9,120,()=>Switch(true),false,47);
+        foreach(var b in new[]{tabUse,tabPub}){b.Anchor=AnchorStyles.Top|AnchorStyles.Right;b.Font=new Font(Font.FontFamily,11,FontStyle.Bold);}
+        indicator=Put(new Panel{BackColor=Teal},tabUse.Left+15,62,90,4);
+        indicator.Anchor=AnchorStyles.Top|AnchorStyles.Right;
+        target=footer;
+        L("v1.0",22,9,58,30,true).ForeColor=Teal;
+        updateStatus=L("就绪",82,9,footer.Width-402,30);
+        updateStatus.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;
+        inspectButton=B("检测环境",footer.Width-314,6,96,Inspect);
+        guideButton=B("使用教程",footer.Width-216,6,96,Guide);
+        updateButton=B("检查更新",footer.Width-118,6,98,()=>CheckUpdate(true));
+        foreach(var b in new[]{inspectButton,guideButton,updateButton})BottomLink(b);
+        target=area;use=Put(new Panel{BackColor=Color.White},24,14,774,283);
+        pub=Put(new Panel{BackColor=Color.White,Visible=false},24,14,774,296);
+        tools=Put(new Panel{BackColor=Color.White},24,311,774,232);
+        BuildUse();BuildShare();BuildList();ready=true;area.Resize+=(s,e)=>LayoutShell();
         Shown+=(s,e)=>{Switch(false);CheckUpdate(false);if(Bridge.Admin())Note("请普通双击启动。管理员窗口创建的映射可能无法在当前桌面显示。",true);};
         Activated+=(s,e)=>{if(!busy&&pending!=null)BeginInvoke((Action)Offer);};
         FormClosing+=(s,e)=>{if(busy){e.Cancel=true;Note("正在处理，请完成后再关闭。");}};
@@ -74,10 +122,10 @@ partial class Window:Form{
     }
     void BuildUse(){
         target=use;
-        L("01   连接哪个文件夹？",20,10,300,30,true);
-        L("可粘贴分享码，或在下方填写网络路径",381,11,368);
+        L("共享路径",20,10,300,30,true);
+        L("输入网络路径，或从剪贴板粘贴分享码",392,11,362).TextAlign=ContentAlignment.MiddleRight;
         path=Box(20,51,567);
-        B("粘贴分享码 / 路径",598,44,156,Paste);
+        var paste=B("粘贴分享码 / 路径",598,44,156,Paste);paste.BackColor=Pale;paste.ForeColor=Teal;
         path.TextChanged+=(s,e)=>{if(!changing){password.Clear();user.Clear();}};
         path.KeyDown+=(s,e)=>{if(e.Control&&e.KeyCode==Keys.V){e.SuppressKeyPress=true;try{Paste();}catch(Exception ex){Note(ex.Message,true);}}};
         L("访问账号",20,91,270,28,true);L("访问密码",320,91,180,28,true);
@@ -88,11 +136,11 @@ partial class Window:Form{
         L("映射盘符",20,192,156,25,true);
         drive=Combo(20,221,205);drive.Items.Add("自动选择空闲盘符");drive.SelectedIndex=0;
         reconnect=Flag("登录 Windows 时重新连接",245,220,267,true);
-        B("映射并打开",525,209,229,Map,true,48);
+        B("映射并打开",525,209,229,Map,true,48).Font=new Font(Font,FontStyle.Bold);
     }
     void FlagHint(){
         remember=Flag("记住访问密码",20,156,180);
-        L("已保存的匹配凭据优先使用，不会自动覆盖。",230,156,510);
+        L("优先使用已保存的匹配凭据",320,156,430);
     }
     void Paste(){
         var t=Ticket.Parse(Clipboard.GetText());
@@ -106,7 +154,7 @@ partial class Window:Form{
     }
     void BuildShare(){
         target=pub;
-        L("01   选择文件夹",20,7,248,29,true);L("共享名称",530,7,200,29,true);
+        L("共享文件夹",20,7,248,29,true);L("共享名称",530,7,200,29,true);
         folder=Box(20,42,386);B("浏览…",416,36,92,Browse);
         name=Box(530,42,224);
         folder.AllowDrop=true;pub.AllowDrop=true;
@@ -114,7 +162,7 @@ partial class Window:Form{
             c.DragEnter+=(s,e)=>{if(e.Data.GetDataPresent(DataFormats.FileDrop))e.Effect=DragDropEffects.Copy;};
             c.DragDrop+=(s,e)=>{var a=e.Data.GetData(DataFormats.FileDrop) as string[];if(a!=null&&a.Length==1&&Directory.Exists(a[0]))folder.Text=a[0];else Note("一次请拖入一个文件夹。",true);};
         }
-        L("02   本机访问账号",20,78,219,28,true);L("密码",274,78,128,28,true);
+        L("本机访问账号",20,78,219,28,true);L("密码",274,78,128,28,true);
         account=Box(20,110,233);secret=Box(274,110,212,true);
         again=L("确认密码",508,78,182,26,true);confirm=Box(508,110,246,true);
         helpAccount=L("已有账号只验证原密码。",503,106,258,32);
@@ -130,7 +178,7 @@ partial class Window:Form{
         write=Flag("允许修改和删除（默认只读）",20,184,330);
         fold=B("高级选项  ▾",353,181,158,()=>{expanded=!expanded;Relayout();});
         shareBtn=B("开启共享",532,176,222,Publish,true,46);
-        L("03   选择下方共享后复制",20,241,237,34,true);
+        L("选中下方的共享后复制",20,241,237,34,true);
         copy=B("复制分享码",259,240,144,()=>Copy(0));unc=B("复制网络路径",413,240,150,()=>Copy(1));how=B("复制手动说明",573,240,181,()=>Copy(2));
         advanced=Put(new Panel{Visible=false,BackColor=Color.FromArgb(241,246,248)},15,287,742,142);
         target=advanced;
@@ -166,10 +214,12 @@ partial class Window:Form{
     }
     void BuildList(){
         target=tools;
-        status=L("",0,0,774,60);status.Padding=new Padding(14,3,14,3);status.BackColor=Pale;
-        section=L("",18,68,500,32,true);
-        B("刷新",655,68,100,()=>RefreshList(null),false,30);
-        rows=Put(new ListView{View=View.Details,FullRowSelect=true,MultiSelect=false,HideSelection=false,BorderStyle=BorderStyle.FixedSingle},18,108,737,129);
+        section=L("",20,10,500,31,true);
+        refresh=B("刷新",670,9,84,()=>RefreshList(null),false,30);refresh.BackColor=Color.White;refresh.ForeColor=Teal;
+        rows=Put(new ListView{View=View.Details,FullRowSelect=true,MultiSelect=false,HideSelection=false,BorderStyle=BorderStyle.None,HeaderStyle=ColumnHeaderStyle.Nonclickable},20,51,734,119);
+        rows.SmallImageList=new ImageList{ImageSize=new Size(1,30)};
+        empty=L("",42,93,686,40);empty.TextAlign=ContentAlignment.MiddleCenter;empty.BackColor=Color.White;empty.BringToFront();
+        status=L("",20,175,734,43);status.Padding=new Padding(10,2,10,2);status.BackColor=Pale;status.Visible=false;
         rows.SelectedIndexChanged+=(s,e)=>Buttons();
         rows.DoubleClick+=(s,e)=>{if(open.Enabled)open.PerformClick();};
         open=B("打开文件夹",18,248,148,Open);
@@ -182,12 +232,12 @@ partial class Window:Form{
         advanced.Visible=expanded;
         fold.Text=expanded?"收起选项  ▴":"高级选项  ▾";
         pub.Height=expanded?441:296;
-        tools.Top=(sharing?pub.Bottom:use.Bottom)+12;
-        area.AutoScrollMinSize=new Size(800,tools.Bottom+10);
+        tools.Top=(sharing?pub.Bottom:use.Bottom)+14;
+        LayoutShell();
     }
     void Switch(bool tab){
-        if(busy)return;sharing=tab;
-        PaintButton(tabUse,!tab);PaintButton(tabPub,tab);
+        if(busy)return;sharing=tab;lastAction=null;
+        Navigation(tabUse,!tab);Navigation(tabPub,tab);indicator.Left=(tab?tabPub:tabUse).Left+15;
         use.Visible=!tab;pub.Visible=tab;details.Visible=tab;retry.Visible=!tab;
         drop.Text=tab?"停止共享":"断开网络盘";
         rows.Items.Clear();rows.Columns.Clear();
@@ -199,7 +249,7 @@ partial class Window:Form{
             AccountReady();
             if(address.Items.Count==0){address.Items.Add(Environment.MachineName);address.SelectedIndex=0;try{foreach(var ip in Engine.Addresses().Skip(1))address.Items.Add(ip);}catch{}}
         }
-        Note(tab?"选择或拖入文件夹。已有账号只验证，不修改。分享码不含密码。":"粘贴分享码，或填写  \\\\电脑名\\共享名称  。首次连接请向对方索取访问密码。");
+        ClearNote();
         RefreshList(null);
     }
     void Buttons(){
@@ -208,7 +258,16 @@ partial class Window:Form{
         details.Enabled=sharing&&live;retry.Enabled=!sharing&&r!=null;
         copy.Enabled=unc.Enabled=how.Enabled=sharing&&live;
     }
+    void ClearNote(){
+        status.Text="";status.Visible=false;LayoutShell();
+        empty.Visible=rows.Items.Count==0;
+    }
     void Note(string text,bool bad=false){
+        status.Text=text;status.Visible=true;status.BringToFront();
+        status.Top=rows.Bottom-status.Height;
+        status.Left=rows.Left;status.Width=rows.Width;
+        LayoutShell();
+        empty.Visible=false;
         status.BackColor=bad?Color.FromArgb(255,237,230):Pale;
         status.ForeColor=bad?Color.FromArgb(154,52,28):Teal;status.Text=text;
         tips.SetToolTip(status,text);
@@ -225,6 +284,8 @@ partial class Window:Form{
                 var row=new ListViewItem(r.Cells(sharing)){Tag=r};
                 rows.Items.Add(row);if(r.key==select){row.Selected=true;row.EnsureVisible();}
             }
+            empty.Text=sharing?"还没有共享文件夹，选择上方的文件夹开始分享。":"还没有映射网络盘，粘贴分享码即可开始。";
+            empty.Visible=items.Count==0&&status.Text.Length==0;
             section.Text=(sharing?"本机共享":"我的网络盘")+"   ·   "+items.Count+" 项";
         }catch(Exception e){section.Text="读取列表未完成";Note((lastAction??"")+"  刷新失败："+e.Message,true);}
         Buttons();
@@ -242,11 +303,11 @@ partial class Window:Form{
     }
     async void Run(Func<string> work,Action<string> done){
         if(busy)return;
-        busy=true;area.Enabled=false;UseWaitCursor=true;
+        busy=true;header.Enabled=footer.Enabled=area.Enabled=false;UseWaitCursor=true;
         Note("正在处理，请稍候。需要授权时请查看 Windows 提示。");
         try{var result=await Task.Run(work);area.Enabled=true;done(result);}
         catch(Exception e){Note(e.Message,true);}
-        finally{area.Enabled=true;busy=false;UseWaitCursor=false;Buttons();if(pending!=null)BeginInvoke((Action)Offer);}
+        finally{header.Enabled=footer.Enabled=area.Enabled=true;busy=false;UseWaitCursor=false;Buttons();if(pending!=null)BeginInvoke((Action)Offer);}
     }
     void Publish(){
         var r=FormData("publish");Ticket.CheckName(r.name);
@@ -313,6 +374,6 @@ partial class Window:Form{
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             Application.ThreadException+=(s,e)=>MessageBox.Show(e.Exception.Message,"操作未完成");
             Application.Run(new Window());
-        }catch(Exception e){MessageBox.Show(e.Message,"网络盘助手 6.1");}
+        }catch(Exception e){MessageBox.Show(e.Message,"网络盘助手 1.0");}
     }
 }

@@ -1,7 +1,12 @@
-﻿Gtk not found (missing LD_LIBRARY_PATH to libgtk-x11-2.0.so.0?), using built-in colorscheme
+﻿Could not set X locale modifiers
+Gtk not found (missing LD_LIBRARY_PATH to libgtk-x11-2.0.so.0?), using built-in colorscheme
 PASS default tab
 PASS login options independent
 PASS password masked
+PASS update feedback isolated
+PASS version message fixed in footer
+PASS footer action
+PASS version 1.0
 PASS one window
 PASS account waits for folder
 PASS account enabled after folder
@@ -12,6 +17,7 @@ PASS network modifications opt-in
 PASS inline drive selection
 PASS confirm only on creation
 PASS hide confirm
+PASS fixed footer when expanded
 PASS expand
 PASS preserve client input
 PASS preserve host input

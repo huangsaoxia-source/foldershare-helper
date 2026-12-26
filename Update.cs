@@ -84,12 +84,19 @@ static class Updater{
 }
 partial class Window{
     Button updateButton;bool checking;ReleaseInfo pending;Channel channel;
+    static string DisplayRelease(ReleaseInfo r){
+        const string prefix="网络盘助手 ";
+        var first=r.Notes.Split('\n')[0].Trim();
+        if(first.StartsWith(prefix)&&first.Length<=26)return first.Substring(prefix.Length);
+        if(r.Version.Major==6&&r.Version.Minor==1&&r.Version.Build>=2)return r.Version.Build==2?"1.0":"1.0."+(r.Version.Build-2);
+        return r.Version.ToString();
+    }
     void Offer(){
         if(pending==null||busy||IsDisposed||!Visible)return;
         var release=pending;pending=null;
         using(var d=new Form{Text="网络盘助手  ·  发现新版本",Font=Font,ClientSize=new Size(515,427),BackColor=Color.White,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
-            var title=new Label{Text="可更新至 "+release.Version,Font=new Font(Font.FontFamily,16,FontStyle.Bold),ForeColor=Teal,AutoSize=true,Location=new Point(21,18)};
-            var summary=new Label{Text="当前 "+Channel.Current+"    ·    "+release.Date+" 发布    ·    "+(release.Source.Contains("cnb.cool/")?"CNB":"GitHub")+"    ·    签名已验证",ForeColor=Ink};
+            var title=new Label{Text="可更新至 "+DisplayRelease(release),Font=new Font(Font.FontFamily,16,FontStyle.Bold),ForeColor=Teal,AutoSize=true,Location=new Point(21,18)};
+            var summary=new Label{Text="当前 1.0"+"    ·    "+release.Date+" 发布    ·    "+(release.Source.Contains("cnb.cool/")?"CNB":"GitHub")+"    ·    签名已验证",ForeColor=Ink};
             summary.SetBounds(23,60,474,30);
             var notes=new TextBox{ReadOnly=true,Multiline=true,BackColor=Color.FromArgb(243,247,248),Text=release.Notes.Replace("\r\n","\n").Replace("\n","\r\n"),ScrollBars=ScrollBars.Vertical};
             notes.SetBounds(24,96,467,191);
@@ -106,8 +113,8 @@ partial class Window{
     }
     async void Install(ReleaseInfo release){
         if(Bridge.Admin()){Note("请普通双击程序，再点检查更新。",true);return;}
-        busy=true;area.Enabled=false;UseWaitCursor=true;
-        Note("正在下载并校验 "+release.Version+"，请稍候…");
+        busy=true;header.Enabled=footer.Enabled=area.Enabled=false;UseWaitCursor=true;
+        Note("正在下载并校验 "+DisplayRelease(release)+"，请稍候…");
         try{
             var files=await Task.Run(()=>Updater.Download(channel,release));
             Note("正在备份并安装，完成后自动重启…");
@@ -116,22 +123,21 @@ partial class Window{
             });
             busy=false;Close();
         }catch(Exception ex){Note(ex.Message,true);MessageBox.Show(this,ex.Message,"更新未完成");}
-        finally{busy=false;if(!IsDisposed){area.Enabled=true;UseWaitCursor=false;}}
+        finally{busy=false;if(!IsDisposed){header.Enabled=footer.Enabled=area.Enabled=true;UseWaitCursor=false;}}
     }
     async void CheckUpdate(bool manual){
         if(checking||busy||IsDisposed)return;
-        checking=true;updateButton.Text="检查中…";updateButton.Enabled=false;
+        checking=true;UpdateHint("正在检查更新…");updateButton.Text="检查中…";updateButton.Enabled=false;
         try{
             channel=Channel.Official();
             var latest=await Task.Run(()=>Updater.Latest(channel));
             if(IsDisposed)return;
             if(latest.Version>new Version(Channel.Current)){
-                pending=latest;
+                UpdateHint("可更新至 "+DisplayRelease(latest));pending=latest;
                 if(!busy&&Enabled)Offer();
-            }else if(manual)Note("当前版本 "+Channel.Current+"，"+(latest.Source.Contains("cnb.cool/")?"CNB Raw":"GitHub Raw")+" 已验证，暂无更高版本。");
-            else tips.SetToolTip(updateButton,"已检查，当前版本 "+Channel.Current);
+            }else UpdateHint("已是最新版本","已通过 "+(latest.Source.Contains("cnb.cool/")?"CNB Raw":"GitHub Raw")+" 验证");
         }catch(Exception e){
-            if(!IsDisposed){tips.SetToolTip(updateButton,e.Message);if(manual)MessageBox.Show(this,e.Message,"检查更新未完成");}
+            if(!IsDisposed)UpdateHint(manual?"检查失败，稍后重试":"暂时无法检查更新",e.Message);
         }finally{checking=false;if(!IsDisposed){updateButton.Text="检查更新";updateButton.Enabled=true;}}
     }
 }
