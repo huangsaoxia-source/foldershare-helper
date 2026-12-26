@@ -1,0 +1,20 @@
+﻿Gtk not found (missing LD_LIBRARY_PATH to libgtk-x11-2.0.so.0?), using built-in colorscheme
+PASS default tab
+PASS login options independent
+PASS password masked
+PASS one window
+PASS account waits for folder
+PASS account enabled after folder
+PASS no create or save by default
+PASS clear password on account change
+PASS sharing password masked
+PASS network modifications opt-in
+PASS inline drive selection
+PASS confirm only on creation
+PASS hide confirm
+PASS expand
+PASS preserve client input
+PASS preserve host input
+PASS no destructive action without selection
+PASS detailed release dialog
+PASS decline leaves application open

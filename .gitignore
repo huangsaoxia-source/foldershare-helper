@@ -1,0 +1,11 @@
+*.dpapi
+*.pfx
+*.key
+*.pem
+*.exe
+/release/
+/发布输出/
+*.user
+.env*
+update.ini
+backup-*/

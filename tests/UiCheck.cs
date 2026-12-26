@@ -1,0 +1,78 @@
+﻿using System;
+using System.Drawing;
+using System.IO;
+using System.Reflection;
+using System.Windows.Forms;
+using System.Threading;
+class UiCheck{
+ static Form f;
+ static T Get<T>(string name){return (T)f.GetType().GetField(name,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(f);}
+ static void Check(bool ok,string name){if(!ok)throw new Exception(name);Console.WriteLine("PASS "+name);}
+ static void Wait(){for(int i=0;i<8;i++){Application.DoEvents();Thread.Sleep(35);}}
+ static void Click(string n){Get<Button>(n).PerformClick();Wait();}
+ static void Snap(string filename){
+    Wait();using(var b=new Bitmap(f.ClientSize.Width,f.ClientSize.Height)){
+        using(var g=Graphics.FromImage(b))g.CopyFromScreen(f.PointToScreen(Point.Empty),Point.Empty,b.Size);
+        b.Save(filename+".png",System.Drawing.Imaging.ImageFormat.Png);
+    }
+ }
+ [STAThread]static void Main(string[] args){
+  Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+  var a=Assembly.LoadFile(Path.GetFullPath(args[0]));
+  f=(Form)Activator.CreateInstance(a.GetType("Window"));
+  f.Show();Wait();
+  Check(Get<Panel>("use").Visible&&!Get<Panel>("pub").Visible,"default tab");
+  Check(Get<CheckBox>("reconnect").Checked&&!Get<CheckBox>("remember").Checked,"login options independent");
+  Check(Get<TextBox>("password").UseSystemPasswordChar,"password masked");
+  Get<TextBox>("path").Text=@"\\OFFICE-PC\设计素材";
+  Get<TextBox>("user").Text="设计组";
+  f.GetType().GetMethod("Note",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(f,new object[]{"演示  ·  核对路径与账号，输入对方提供的密码后点「映射并打开」。",false});
+  Get<Label>("section").Text="我的网络盘   ·   0 项";
+  Snap("client");
+  Click("tabPub");Check(Application.OpenForms.Count==1&&Get<Panel>("pub").Visible,"one window");
+  Check(!Get<TextBox>("account").Enabled,"account waits for folder");
+  Get<TextBox>("folder").Text=@"D:\设计素材";
+  Check(Get<TextBox>("account").Enabled,"account enabled after folder");
+  Check(!Get<CheckBox>("newAccount").Checked&&!Get<CheckBox>("store").Checked,"no create or save by default");
+  Get<TextBox>("account").Text="设计组";Get<TextBox>("name").Text="设计素材";
+  Get<Label>("section").Text="本机共享   ·   0 项";
+  f.GetType().GetMethod("Note",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(f,new object[]{"演示  ·  已有账号只验证，不改密。分享码不含密码。",false});
+  Snap("share");
+  Get<TextBox>("secret").Text="placeholder";Get<TextBox>("account").Text="测试用户";Check(Get<TextBox>("secret").Text=="","clear password on account change");Get<TextBox>("account").Text="设计组";
+  Check(Get<TextBox>("secret").UseSystemPasswordChar,"sharing password masked");
+  Check(!Get<CheckBox>("allow").Checked&&!Get<CheckBox>("find").Checked&&!Get<CheckBox>("print").Checked,"network modifications opt-in");
+  Check(Get<ComboBox>("drive").Parent==Get<Panel>("use"),"inline drive selection");
+  Get<CheckBox>("newAccount").Checked=true;Check(Get<TextBox>("confirm").Visible,"confirm only on creation");
+  Get<CheckBox>("newAccount").Checked=false;Check(!Get<TextBox>("confirm").Visible,"hide confirm");
+  Click("fold");Check(Get<Panel>("advanced").Visible,"expand");
+  Click("tabUse");Check(Get<TextBox>("user").Text=="设计组","preserve client input");
+  Click("tabPub");Check(Get<TextBox>("account").Text=="设计组","preserve host input");
+  Check(!Get<Button>("drop").Enabled,"no destructive action without selection");
+  var info=a.GetType("ReleaseInfo");
+  object r=Activator.CreateInstance(info);
+  info.GetField("Version").SetValue(r,new Version("6.1.1"));
+  info.GetField("Source").SetValue(r,"https://cnb.cool/");
+  info.GetField("Notes").SetValue(r,"演示更新说明（仅作界面示例）\r\n\r\n• 改进文件夹选择体验\r\n• 优化连接提示\r\n• 保留原有共享与映射");
+  info.GetField("Date").SetValue(r,"2026-12-26");
+  bool inspected=false;
+  var tick=new System.Windows.Forms.Timer{Interval=450};
+  tick.Tick+=(s,e)=>{
+    tick.Stop();
+    var dlg=Application.OpenForms[Application.OpenForms.Count-1];
+    bool details=false;
+    foreach(Control n in dlg.Controls)if(n.Text.Contains("演示更新说明"))details=true;
+    Check(dlg!=f&&details,"detailed release dialog");
+    using(var img=new Bitmap(dlg.ClientSize.Width,dlg.ClientSize.Height)){
+        using(var g=Graphics.FromImage(img))g.CopyFromScreen(dlg.PointToScreen(Point.Empty),Point.Empty,img.Size);
+        img.Save("update.png",System.Drawing.Imaging.ImageFormat.Png);
+    }
+    inspected=true;
+    foreach(Control n in dlg.Controls)if(n.Text=="稍后再说"){((Button)n).PerformClick();break;}
+  };
+  tick.Start();
+  f.GetType().GetField("pending",BindingFlags.NonPublic|BindingFlags.Instance).SetValue(f,r);
+  f.GetType().GetMethod("Offer",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(f,null);
+  Check(inspected&&Application.OpenForms.Count==1&&f.Visible,"decline leaves application open");
+  f.Close();
+ }
+}

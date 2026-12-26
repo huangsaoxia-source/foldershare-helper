@@ -1,0 +1,57 @@
+﻿PASS Windows GUI subsystem
+PASS no PowerShell runtime
+PASS roundtrip
+PASS roundtrip
+PASS roundtrip
+PASS roundtrip
+PASS roundtrip
+PASS roundtrip
+PASS only host share user
+PASS username
+PASS username
+PASS username
+PASS invalid username
+PASS invalid username
+PASS invalid username
+PASS invalid username
+PASS overlap
+PASS overlap
+PASS overlap
+PASS overlap
+PASS separate folder
+PASS separate folder
+PASS separate folder
+PASS reject invalid code
+PASS reject invalid code
+PASS reject invalid code
+PASS reject invalid code
+PASS skip drives
+PASS all drives busy
+PASS managed entry point
+PASS verify before share changes
+PASS check existing shares first
+PASS publish reuses account
+PASS stop leaves account
+PASS no password setter
+PASS persistent mapping and credential handling
+PASS invalid share rejected
+PASS invalid share rejected
+PASS invalid share rejected
+PASS invalid share rejected
+PASS invalid share rejected
+PASS invalid share rejected
+PASS invalid share rejected
+PASS paste UNC
+PASS IPv4 UNC
+PASS legacy v5 link
+PASS existing user never recreated
+PASS new user only if explicit
+PASS existing user reuses
+PASS new user explicit
+PASS stop if user lookup denied
+PASS request stream roundtrip
+PASS revert only matching grant
+PASS already restored noop
+PASS preserve external permission edits
+PASS new grant reversible
+PASS no removal without snapshot

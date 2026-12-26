@@ -1,0 +1,66 @@
+﻿$ErrorActionPreference='Stop'
+$f=(Resolve-Path release/*.exe).Path
+$asm=[Reflection.Assembly]::LoadFile($f)
+function Assert-Ok($ok,$what){
+    if(!$ok){throw $what}
+    "PASS $what"
+}
+$raw=[IO.File]::ReadAllBytes($f)
+$pe=[BitConverter]::ToInt32($raw,60)
+Assert-Ok ([BitConverter]::ToUInt16($raw,$pe+92) -eq 2) 'Windows GUI subsystem'
+Assert-Ok (!(($asm.GetReferencedAssemblies().Name -join ',') -match 'PowerShell|Automation')) 'no PowerShell runtime'
+$t=[Ticket]::new()
+$t.Host='DESKTOP-11'
+$t.User='nd1234abcd'
+foreach($item in '商品 素材','📂','share_@.test','平面设计','abc',('长'*80)){
+    $t.Share=$item
+    $r=[Ticket]::Parse("  "+$t.Encode()+"  ")
+    Assert-Ok ($r.Share -eq $t.Share -and $r.Host -eq $t.Host -and $r.User -ceq $t.User) 'roundtrip'
+}
+$plain=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($t.Encode().Substring(4)))
+Assert-Ok ($plain -ceq "$($t.Host)|$($t.Share)|$($t.User)") 'only host share user'
+foreach($u in 'shareuser','abc-02','办公室'){Assert-Ok ([Engine]::ValidName($u)) 'username'}
+foreach($u in '','abc\xyz','..','pc/name'){Assert-Ok (![Engine]::ValidName($u)) 'invalid username'}
+foreach($d in 'd:\Photos','D:\photos\','D:\photos\A','D:\'){Assert-Ok ([Engine]::Overlap('D:\Photos',$d)) 'overlap'}
+foreach($d in 'D:\Photos2','D:\Photo','C:\Photos'){Assert-Ok (![Engine]::Overlap('D:\Photos',$d)) 'separate folder'}
+foreach($item in '', 'bad', 'ND4-aaaaaaa',($t.Encode().Substring(0,24))){
+    $rejected=$false
+    try{[Ticket]::Parse($item)}catch{$rejected=$true}
+    Assert-Ok $rejected 'reject invalid code'
+}
+Assert-Ok ([Ticket]::Free([string[]]@('Z:','y:')) -eq 'X:') 'skip drives'
+Assert-Ok (![Ticket]::Free([string[]]@(68..90|%{([char]$_).ToString()+':'}))) 'all drives busy'
+$stream=[io.file]::OpenRead($f)
+$reader=[System.Reflection.PortableExecutable.PEReader]::new($stream)
+Assert-Ok ($reader.PEHeaders.CorHeader.EntryPointTokenOrRelativeVirtualAddress -gt 0) 'managed entry point'
+$reader.Dispose();$stream.Dispose()
+$source=Get-Content -Raw Engine.cs
+$pub=$source.Substring($source.IndexOf('public static string Publish(')).Split('public static void Stop(')[0]
+$stop=$source.Substring($source.IndexOf('public static void Stop(')).Split('public static string Remote(')[0]
+Assert-Ok ($pub.IndexOf('Authenticate(r,') -gt 0 -and $pub.IndexOf('Authenticate(r,') -lt $pub.IndexOf('Firewall(id,true)')) 'verify before share changes'
+Assert-Ok ($pub.IndexOf('CheckExisting(path)') -gt 0 -and $pub.IndexOf('CheckExisting(path)') -lt $pub.IndexOf('AddShare(t,')) 'check existing shares first'
+Assert-Ok ($pub -notmatch 'NetUserAdd|NetUserDel') 'publish reuses account'
+Assert-Ok ($stop -notmatch 'NetUserDel|NetUserAdd') 'stop leaves account'
+Assert-Ok ((Get-Content -Raw *.cs | Out-String) -notmatch 'NetUserSetInfo|NetUserChangePassword') 'no password setter'
+Assert-Ok ($source -match 'persist\?1:0' -and $source -match 'Remember\(t,password\)') 'persistent mapping and credential handling'
+function Rejected($block){try{& $block|Out-Null;return $false}catch{return $true}}
+foreach($bad in 'bad$','name.','a|b','x\y','..','',('长'*81)){Assert-Ok (Rejected {[Ticket]::CheckName($bad)}) 'invalid share rejected'}
+Assert-Ok ([Ticket]::Parse('\\PC-A\资料 2026').Share -eq '资料 2026') 'paste UNC'
+Assert-Ok ([Ticket]::FromPath('\\192.168.2.10\文档','同事').Host -eq '192.168.2.10') 'IPv4 UNC'
+Assert-Ok ([Ticket]::Parse($t.Encode().Replace('ND6-','ND5-')).User -eq $t.User) 'legacy v5 link'
+Assert-Ok (Rejected {[Engine]::AccountDecision(0,$true)}) 'existing user never recreated'
+Assert-Ok (Rejected {[Engine]::AccountDecision(2221,$false)}) 'new user only if explicit'
+Assert-Ok (!(Rejected {[Engine]::AccountDecision(0,$false)})) 'existing user reuses'
+Assert-Ok (!(Rejected {[Engine]::AccountDecision(2221,$true)})) 'new user explicit'
+Assert-Ok (Rejected {[Engine]::AccountDecision(5,$true)}) 'stop if user lookup denied'
+$r=[Request]::new();$r.op='publish';$r.folder='D:\资料';$r.user='中文名';$r.password='! a = b +';$r.sync=$true
+$m=[io.memorystream]::new()
+$r.Send([io.binarywriter]::new($m));$m.Position=0
+$d=[Request]::Read([io.binaryreader]::new($m))
+Assert-Ok ($d.password -ceq $r.password -and $d.sync -and !$d.create -and $d.user -ceq $r.user) 'request stream roundtrip'
+$m.Dispose()
+Assert-Ok ([Engine]::CanRestore('1','2','2')) 'revert only matching grant'
+Assert-Ok (![Engine]::CanRestore('1','2','1')) 'already restored noop'
+Assert-Ok (Rejected {[Engine]::CanRestore('1','2','3')}) 'preserve external permission edits'
+Assert-Ok ([Engine]::CanRestore('','2','2')) 'new grant reversible'
+Assert-Ok (Rejected {[Engine]::CanRestore('','','4')}) 'no removal without snapshot'

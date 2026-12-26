@@ -1,0 +1,18 @@
+﻿PASS CNB path
+PASS GitHub path
+PASS reject untrusted repository
+PASS reject traversal
+PASS configuration roundtrip
+PASS valid signed release
+PASS ZIP content and names
+PASS reject altered manifest
+PASS CNB only when healthy
+PASS CNB offline falls back to GitHub
+PASS invalid CNB ZIP falls back to verified GitHub ZIP
+PASS download from CNB without GitHub
+PASS reject altered package
+PASS reject downgrade
+PASS restart failure
+PASS rollback originals
+PASS replace 3 files
+PASS backup present
