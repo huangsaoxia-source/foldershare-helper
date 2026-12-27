@@ -85,7 +85,7 @@ partial class Window:Form{
         updateStatus.Text=text;tips.SetToolTip(updateStatus,detail??text);
     }
     public Window(){
-        Text="网络盘助手 1.0.1";Font=new Font("Microsoft YaHei UI",10);ForeColor=Ink;BackColor=Color.FromArgb(240,244,247);
+        Text="网络盘助手 1.0.2";Font=new Font("Microsoft YaHei UI",10);ForeColor=Ink;BackColor=Color.FromArgb(240,244,247);
         StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.None;
         ClientSize=new Size(822,696);MinimumSize=new Size(660,495);
         area=new Panel{Dock=DockStyle.Fill,AutoScroll=true};Controls.Add(area);
@@ -100,7 +100,7 @@ partial class Window:Form{
         indicator=Put(new Panel{BackColor=Teal},tabUse.Left+15,62,90,4);
         indicator.Anchor=AnchorStyles.Top|AnchorStyles.Right;
         target=footer;
-        L("v1.0.1",22,9,58,30,true).ForeColor=Teal;
+        L("v1.0.2",22,9,58,30,true).ForeColor=Teal;
         updateStatus=L("就绪",82,9,footer.Width-402,30);
         updateStatus.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;
         inspectButton=B("检测环境",footer.Width-314,6,96,Inspect);
@@ -111,7 +111,7 @@ partial class Window:Form{
         pub=Put(new Panel{BackColor=Color.White,Visible=false},24,14,774,296);
         tools=Put(new Panel{BackColor=Color.White},24,311,774,232);
         BuildUse();BuildShare();BuildList();ready=true;area.Resize+=(s,e)=>LayoutShell();
-        Shown+=(s,e)=>{Switch(false);CheckUpdate(false);if(Bridge.Admin())Note("请普通双击启动。管理员窗口创建的映射可能无法在当前桌面显示。",true);};
+        Shown+=(s,e)=>{Switch(false);CheckUpdate(false);var issue=Bridge.DesktopIssue();if(issue.Length>0)Note(issue,true);};
         Activated+=(s,e)=>{if(!busy&&pending!=null)BeginInvoke((Action)Offer);};
         FormClosing+=(s,e)=>{if(busy){e.Cancel=true;Note("正在处理，请完成后再关闭。");}};
     }
@@ -331,7 +331,7 @@ partial class Window:Form{
         });
     }
     void Map(){
-        if(Bridge.Admin())throw new Exception("请普通双击启动程序，避免将网络盘映射到管理员桌面。");
+        Bridge.RequireDesktop();
         if(path.Text.TrimStart().StartsWith("ND6-")||path.Text.TrimStart().StartsWith("ND5-")){
             var parsed=Ticket.Parse(path.Text);changing=true;path.Text=parsed.Path;changing=false;user.Text=parsed.User;
             Note("已识别分享码，请核对目标并输入密码。");return;
@@ -352,7 +352,7 @@ partial class Window:Form{
     }
     static void ShowFolder(string p){Process.Start(new ProcessStartInfo("explorer.exe","\""+p+"\""){UseShellExecute=true});}
     void RetrySettings(){
-        if(Bridge.Admin())throw new Exception("请正常双击启动，使用当前桌面的普通账号设置登录重试。");
+        Bridge.RequireDesktop();
         bool on=Engine.RetryEnabled();
         if(!Ask(on?"登录重试已开启。要关闭本工具的后台重试吗？Windows 原有盘符和重连设置都会保留。":
             "开启登录重试？每次登录时，本机将启动此程序的无窗口任务，网络就绪后尝试读取本工具的持久映射。最多六轮，不保存密码，不操作原有盘。\r\n\r\n请保持程序位置不变。可再次点此按钮关闭。"))return;
@@ -363,11 +363,13 @@ partial class Window:Form{
         Run(()=>Bridge.Ask(new Request{op="discover"}),msg=>Note(msg));
     }
     void Retry(){
+        Bridge.RequireDesktop();
         var row=Current;Run(()=>{Engine.Reconnect(row);return row.key;},id=>{Note("目录可以读取。");RefreshList(id);ShowFolder(id+"\\");});
     }
     bool Ask(string question){return MessageBox.Show(this,question,Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;}
     void Remove(){
         var r=Current;if(r==null||!r.own)return;
+        if(!sharing)Bridge.RequireDesktop();
         if(!Ask((sharing?"停止共享将中断他人访问，请先通知对方保存文件。":"确认断开这个网络盘？请先保存文件。")+"\r\n"+r.key+"   "+r.path))return;
         Run(()=>{if(sharing)return Bridge.Ask(new Request{op="stop",name=r.key});Engine.Disconnect(r);return "已断开所选网络盘，原文件和已有凭据保留。";},msg=>{lastAction=msg;Note(msg);RefreshList(null);});
     }
@@ -389,11 +391,11 @@ partial class Window:Form{
     }
     [STAThread]static void Main(string[] args){
         try{
-            if(args.Length==1&&args[0]=="/retry-owned"){try{if(!Bridge.Admin())Engine.LoginRetry();}catch{}return;}
+            if(args.Length==1&&args[0]=="/retry-owned"){try{if(Bridge.WaitForDesktop())Engine.LoginRetry();}catch{}return;}
             if(args.Length==3&&args[0]=="/task"){Bridge.Worker(args[1],int.Parse(args[2]));return;}
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             Application.ThreadException+=(s,e)=>MessageBox.Show(e.Exception.Message,"操作未完成");
             Application.Run(new Window());
-        }catch(Exception e){MessageBox.Show(e.Message,"网络盘助手 1.0.1");}
+        }catch(Exception e){MessageBox.Show(e.Message,"网络盘助手 1.0.2");}
     }
 }

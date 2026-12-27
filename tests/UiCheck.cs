@@ -31,7 +31,7 @@ class UiCheck{
   Check(Get<Label>("status").Text=="已映射","update feedback isolated");
   Check(Get<Label>("updateStatus").Parent==Get<Panel>("footer"),"version message fixed in footer");
   Check(Get<Button>("updateButton").Parent==Get<Panel>("footer"),"footer action");
-  Check(f.Text=="网络盘助手 1.0.1","version 1.0.1");
+  Check(f.Text=="网络盘助手 1.0.2","version 1.0.2");
   f.GetType().GetMethod("ClearNote",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(f,null);
   Get<Label>("empty").Visible=false;
   Get<Label>("section").Text="我的网络盘   ·   1 项";
@@ -65,7 +65,7 @@ class UiCheck{
   Check(!Get<Button>("drop").Enabled,"no destructive action without selection");
   var info=a.GetType("ReleaseInfo");
   object r=Activator.CreateInstance(info);
-  info.GetField("Version").SetValue(r,new Version("6.1.4"));
+  info.GetField("Version").SetValue(r,new Version("6.1.5"));
   info.GetField("Source").SetValue(r,"https://cnb.cool/");
   info.GetField("Notes").SetValue(r,"演示更新说明（仅作界面示例）\r\n\r\n• 改进文件夹选择体验\r\n• 优化连接提示\r\n• 保留原有共享与映射");
   info.GetField("Date").SetValue(r,"2026-12-26");

@@ -29,6 +29,55 @@ static class Bridge {
     [DllImport("kernel32.dll")]static extern bool GetNamedPipeClientProcessId(SafePipeHandle p,out int id);
     [DllImport("kernel32.dll")]static extern bool GetNamedPipeServerProcessId(SafePipeHandle p,out int id);
     public static bool Admin(){return new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);}
+    // Drive letters belong to an authentication session, not to an administrator role.
+    [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+    [DllImport("advapi32.dll")] static extern bool OpenProcessToken(IntPtr process,uint access,out IntPtr token);
+    [StructLayout(LayoutKind.Sequential)]
+    struct Statistics{
+        public long tokenId,authenticationId,expires;
+        public uint type,level,charged,available,groups,privileges;
+        public long modified;
+    }
+    [DllImport("advapi32.dll")] static extern bool GetTokenInformation(IntPtr token,int kind,out Statistics stats,int length,out int actual);
+    static long LogonId(IntPtr process){
+        IntPtr token;
+        if(!OpenProcessToken(process,8,out token))return 0; // TOKEN_QUERY only
+        try{
+            int actual,size=Marshal.SizeOf(typeof(Statistics));Statistics stats;
+            return GetTokenInformation(token,10,out stats,size,out actual)&&actual>=size?stats.authenticationId:0;
+        }finally{CloseHandle(token);}
+    }
+    public static string DesktopProblem(long app,long desktop){
+        if(app==0||desktop==0)return "暂时无法确认桌面账号。请先打开「此电脑」，稍后重试。若仍失败，请点「检测环境」。";
+        if(app!=desktop)return "程序与「此电脑」的登录环境不同。请关闭程序，右键 EXE → 属性 → 兼容性，取消「以管理员身份运行此程序」，再从文件夹启动。";
+        return "";
+    }
+    public static string DesktopIssue(){
+        if(!Admin())return "";
+        try{
+            uint pid;var shell=GetShellWindow();
+            if(shell!=IntPtr.Zero&&GetWindowThreadProcessId(shell,out pid)!=0){
+                var process=OpenProcess(0x1000,false,pid);
+                if(process!=IntPtr.Zero)try{return DesktopProblem(LogonId(GetCurrentProcess()),LogonId(process));}
+                finally{CloseHandle(process);}
+            }
+        }catch{}
+        return DesktopProblem(0,0);
+    }
+    public static void RequireDesktop(){
+        string error=DesktopIssue();if(error.Length>0)throw new Exception(error);
+    }
+    public static bool WaitForDesktop(){
+        for(int n=0;n<15;n++){
+            if(DesktopIssue().Length==0)return true;
+            System.Threading.Thread.Sleep(2000);
+        }
+        return false;
+    }
     static string Run(Request r){
         switch(r.op){
             case "publish":return Engine.Publish(r);

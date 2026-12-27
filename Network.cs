@@ -277,6 +277,10 @@ public static partial class Engine{
             }
             lines.Add("防火墙  当前网络配置中有 "+count+" 条明确允许 TCP 445 的入站规则。仍需从对方电脑验证。");
         }catch{lines.Add("防火墙  未能读取规则，请查看 Windows 安全中心。");}
+        if(r.op=="client"){
+            string issue=Bridge.DesktopIssue();
+            lines.Add("桌面映射检查  "+(issue.Length==0?(Bridge.Admin()?"管理员与资源管理器处于同一登录环境":"普通权限，可映射"):issue));
+        }
         if(r.op=="client")lines.Add("本工具登录重试  "+(RetryEnabled()?"已开启":"未开启"));
         if(r.op=="inspect"){
             if(r.password.Length>0&&!r.create){

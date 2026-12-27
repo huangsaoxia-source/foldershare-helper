@@ -76,3 +76,11 @@ $item.mode='是';$item.path='D:\Local'
 Assert-Ok (![Engine]::RetryCandidate($item)) 'skip local'
 Assert-Ok ([Engine]::CredentialsFailed(1326) -and [Engine]::CredentialsFailed(1219) -and [Engine]::CredentialsFailed(5)) 'stop on auth failure'
 Assert-Ok (![Engine]::CredentialsFailed(53)) 'allow network recovery'
+$judge=$asm.GetType('Bridge').GetMethod('DesktopProblem')
+function Test-SessionMatch([long]$a,[long]$b){$judge.Invoke($null,[object[]]@($a,$b))}
+Assert-Ok ((Test-SessionMatch 77 77) -eq '') 'admin shares desktop logon'
+Assert-Ok ((Test-SessionMatch 77 78) -ne '') 'separate UAC logons blocked'
+Assert-Ok ((Test-SessionMatch 0 0) -ne '') 'unavailable desktop not accepted'
+Assert-Ok ((Test-SessionMatch 77 0) -ne '') 'shell startup pending'
+Assert-Ok ((Test-SessionMatch 4294967300 4) -ne '') 'full logon identifier compared'
+Assert-Ok ((Get-Content -Raw Window.cs) -notmatch 'if\(Bridge.Admin\(\)\)throw') 'no blanket admin block'

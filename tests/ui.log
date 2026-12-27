@@ -5,7 +5,7 @@ PASS password masked
 PASS update feedback isolated
 PASS version message fixed in footer
 PASS footer action
-PASS version 1.0.1
+PASS version 1.0.2
 PASS repair available for existing drives
 PASS one window
 PASS account waits for folder
