@@ -26,9 +26,9 @@ class UpdateTests{
             Ok(Channel.Read(c.Settings()).Key==c.Key,"configuration roundtrip");
             var bytes=File.ReadAllBytes(args[1]);
             var zip=Channel.Create(bytes,Encoding.UTF8.GetBytes("使用说明"),c.Settings());
-            var text=ReleaseInfo.Sign(key,"6.1.3","详细说明\r\n修复问题",zip);
+            var text=ReleaseInfo.Sign(key,"6.1.4","详细说明\r\n修复问题",zip);
             var info=ReleaseInfo.Verify(text,c.Key,"local");
-            Ok(info.Notes.Contains("详细说明")&&info.Version>new Version("6.1.2"),"valid signed release");
+            Ok(info.Notes.Contains("详细说明")&&info.Version>new Version("6.1.3"),"valid signed release");
             var files=info.Check(zip);
             Ok(Encoding.UTF8.GetString(files[1])=="使用说明","ZIP content and names");
             Ok(Fails(()=>ReleaseInfo.Verify("AAAA."+text.Split('.')[1],c.Key,"")),"reject altered manifest");
@@ -57,9 +57,9 @@ class UpdateTests{
             Action<string> fail=s=>{throw new Exception("simulated restart failure");};
             Action<string> success=s=>{};
             Ok(Fails(()=>replace.Invoke(null,new object[]{exe,files,new Version("6.0.0"),success})),"reject downgrade");
-            Ok(Fails(()=>replace.Invoke(null,new object[]{exe,files,new Version("6.1.3"),fail})),"restart failure");
+            Ok(Fails(()=>replace.Invoke(null,new object[]{exe,files,new Version("6.1.4"),fail})),"restart failure");
             Ok(File.ReadAllText(exe)=="before"&&File.ReadAllText(guide)=="before"&&File.ReadAllText(ini)=="before","rollback originals");
-            replace.Invoke(null,new object[]{exe,files,new Version("6.1.3"),success});
+            replace.Invoke(null,new object[]{exe,files,new Version("6.1.4"),success});
             Ok(File.ReadAllText(guide)=="使用说明"&&File.ReadAllText(ini)==c.Settings()&&File.ReadAllBytes(exe).Length==bytes.Length,"replace 3 files");
             Ok(Directory.GetFiles(dir,Channel.Exe,SearchOption.AllDirectories).Length==2,"backup present");
         }

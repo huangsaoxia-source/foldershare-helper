@@ -64,3 +64,15 @@ Assert-Ok (![Engine]::CanRestore('1','2','1')) 'already restored noop'
 Assert-Ok (Rejected {[Engine]::CanRestore('1','2','3')}) 'preserve external permission edits'
 Assert-Ok ([Engine]::CanRestore('','2','2')) 'new grant reversible'
 Assert-Ok (Rejected {[Engine]::CanRestore('','','4')}) 'no removal without snapshot'
+
+$item=[Item]::new()
+$item.key='Y:';$item.path='\\OFFICE-PC\Shared';$item.mode='是';$item.own=$true
+Assert-Ok ([Engine]::RetryCandidate($item)) 'persistent own eligible'
+$item.own=$false
+Assert-Ok (![Engine]::RetryCandidate($item)) 'skip external'
+$item.own=$true;$item.mode='否'
+Assert-Ok (![Engine]::RetryCandidate($item)) 'skip temporary'
+$item.mode='是';$item.path='D:\Local'
+Assert-Ok (![Engine]::RetryCandidate($item)) 'skip local'
+Assert-Ok ([Engine]::CredentialsFailed(1326) -and [Engine]::CredentialsFailed(1219) -and [Engine]::CredentialsFailed(5)) 'stop on auth failure'
+Assert-Ok (![Engine]::CredentialsFailed(53)) 'allow network recovery'

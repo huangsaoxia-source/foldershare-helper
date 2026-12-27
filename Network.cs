@@ -97,6 +97,92 @@ public static partial class Engine{
         }
         return list;
     }
+    const string RunPath=@"Software\Microsoft\Windows\CurrentVersion\Run", RunName="FolderShare.LoginRetry";
+    static string RetryCommand(){return "\""+System.Windows.Forms.Application.ExecutablePath+"\" /retry-owned";}
+    public static bool RetryEnabled(){
+        using(var k=Registry.CurrentUser.OpenSubKey(RunPath))return k!=null&&String.Equals(k.GetValue(RunName) as string,RetryCommand(),StringComparison.OrdinalIgnoreCase);
+    }
+    public static void SetRetry(bool on){
+        string cmd=RetryCommand();
+        if(on&&(cmd.Length>259||new DriveInfo(Path.GetPathRoot(System.Windows.Forms.Application.ExecutablePath)).DriveType!=DriveType.Fixed))
+            throw new Exception("请将软件放入本机固定磁盘的短路径目录再开启。");
+        using(var k=Registry.CurrentUser.CreateSubKey(RunPath)){
+            if(k.GetValue(RunName)!=null&&!RetryEnabled())throw new Exception("其他位置已有重试设置。请先在原目录关闭。");
+            if(on)k.SetValue(RunName,cmd);else k.DeleteValue(RunName,false);
+        }
+        if(RetryEnabled()!=on)throw new Exception("登录重试设置未生效，请检查系统策略。");
+    }
+    public static bool RetryCandidate(Item r){
+        return r!=null&&r.own&&r.mode=="是"&&r.key!=null&&System.Text.RegularExpressions.Regex.IsMatch(r.key,@"^[A-Z]:$")&&
+            r.path!=null&&r.path.StartsWith(@"\\");
+    }
+    [DllImport("shell32.dll",CharSet=CharSet.Unicode)]
+    static extern void SHChangeNotify(int evt,uint flags,string path,IntPtr other);
+    public static bool CredentialsFailed(int code){return code==5||code==86||code==1326||code==1219||code==1909||code==1330||code==1331||code==1327;}
+    public static void LoginRetry(){
+        var completed=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(int delay in new[]{5,10,20,30,45,60}){
+            System.Threading.Thread.Sleep(delay*1000);
+            if(!RetryEnabled())return;
+            if(!NetworkInterface.GetIsNetworkAvailable())continue;
+            try{
+                var pending=Drives().Where(x=>RetryCandidate(x)&&!completed.Contains(x.key)).ToArray();
+                if(pending.Length==0)return;
+                foreach(var row in pending)try{
+                    var t=Ticket.FromPath(row.path,"");
+                    Probe(t.Host);
+                    if(!RetryEnabled())return;
+                    if(!Drives().Any(x=>RetryCandidate(x)&&x.key==row.key&&x.path==row.path))continue;
+                    // Ask Windows to restore its remembered mapping. Never replace a drive or supply credentials.
+                    try{
+                        using(var it=Directory.EnumerateFileSystemEntries(row.key+"\\").GetEnumerator())it.MoveNext();
+                        completed.Add(row.key);
+                        SHChangeNotify(0x2000,5,row.key+"\\",IntPtr.Zero);
+                    }catch(Exception ex){
+                        int code=ex.HResult&65535;
+                        if(ex is UnauthorizedAccessException||CredentialsFailed(code)){completed.Add(row.key);continue;}
+                        if((code==3||code==53||code==67||code==1201||code==2250)&&RetryEnabled()&&
+                            Drives().Any(x=>RetryCandidate(x)&&x.key==row.key&&x.path==row.path)){
+                            int result=DiskNative.Map(row.key,row.path,null,null,0);
+                            if(CredentialsFailed(result))completed.Add(row.key);
+                            if(result==0&&Accessible(row.key)){
+                                completed.Add(row.key);
+                                SHChangeNotify(0x2000,5,row.key+"\\",IntPtr.Zero);
+                            }
+                        }
+                    }
+                }catch{}
+                if(pending.All(x=>completed.Contains(x.key)))return;
+            }catch{}
+        }
+    }
+    [DllImport("advapi32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+    static extern bool ChangeServiceConfig(IntPtr handle,uint type,uint start,uint error,string path,string group,IntPtr tag,string dependencies,string account,string password,string display);
+    [DllImport("advapi32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern IntPtr OpenSCManager(string machine,string database,uint rights);
+    [DllImport("advapi32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern IntPtr OpenService(IntPtr manager,string name,uint rights);
+    [DllImport("advapi32.dll")]static extern bool CloseServiceHandle(IntPtr handle);
+    static void ChangeStart(ServiceController service,uint start){
+        var manager=OpenSCManager(null,null,1);
+        if(manager==IntPtr.Zero)throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        try{
+            var handle=OpenService(manager,service.ServiceName,2);
+            if(handle==IntPtr.Zero)throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            try{
+                if(!ChangeServiceConfig(handle,uint.MaxValue,start,uint.MaxValue,null,null,IntPtr.Zero,null,null,null,null))
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            }finally{CloseServiceHandle(handle);}
+        }finally{CloseServiceHandle(manager);}
+    }
+    public static string RepairDiscovery(){
+        var undo=new Stack<Action>();
+        try{
+            EnableNetwork(new Request{discovery=true},undo);
+            return "本机发现设置已开启。请在另一台电脑也检查网络发现，稍后在「网络」按 F5。";
+        }catch(Exception e){
+            bool left=false;while(undo.Count!=0)try{undo.Pop()();}catch{left=true;}
+            throw new Exception(e.Message+(left?" 部分设置未能恢复，请检查系统设置。":""));
+        }
+    }
     public static void Disconnect(Item row){
         if(!Drives().Any(x=>x.key==row.key&&x.path==row.path&&x.own))throw new Exception("映射已经变化，未操作。请刷新。");
         Check(DiskNative.WNetCancelConnection2(row.key,1,false));ForgetMapping(row.key);
@@ -162,11 +248,18 @@ public static partial class Engine{
         }
         if(r.discovery)foreach(string service in new[]{"fdPHost","FDResPub"}){
             using(var s=new ServiceController(service)){
+                if(s.StartType!=ServiceStartMode.Automatic){
+                    uint old=(uint)s.StartType;
+                    if(old==4)throw new Exception(service+" 已被禁用，请先请管理员确认策略。");
+                    ChangeStart(s,2);
+                    string savedName=service;
+                    undo.Push(()=>{using(var oldService=new ServiceController(savedName))ChangeStart(oldService,old);});
+                }
                 if(s.Status==ServiceControllerStatus.Stopped){
                     s.Start();string key=service;
                     undo.Push(()=>{using(var x=new ServiceController(key))x.Stop();});
-                    s.WaitForStatus(ServiceControllerStatus.Running,TimeSpan.FromSeconds(8));
-                }
+                                    }
+                s.WaitForStatus(ServiceControllerStatus.Running,TimeSpan.FromSeconds(12));
             }
         }
     }
@@ -177,12 +270,14 @@ public static partial class Engine{
         try{
             dynamic policy=Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2"));
             int prof=policy.CurrentProfileTypes,count=0;
+            lines.Add((prof&2)!=0?"有专用网络，若列表不可见，请在两台电脑点「修复网络发现」。":"未发现专用网络。仅在可信局域网确认网络类型。");
             foreach(dynamic rule in policy.Rules){
                 if(!(bool)rule.Enabled||(int)rule.Direction!=1||(int)rule.Protocol!=6||((int)rule.Profiles&prof)==0)continue;
                 if(((string)rule.LocalPorts??"").Split(',').Contains("445")&&(int)rule.Action==1)count++;
             }
             lines.Add("防火墙  当前网络配置中有 "+count+" 条明确允许 TCP 445 的入站规则。仍需从对方电脑验证。");
         }catch{lines.Add("防火墙  未能读取规则，请查看 Windows 安全中心。");}
+        if(r.op=="client")lines.Add("本工具登录重试  "+(RetryEnabled()?"已开启":"未开启"));
         if(r.op=="inspect"){
             if(r.password.Length>0&&!r.create){
                 try{

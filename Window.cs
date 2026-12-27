@@ -11,7 +11,7 @@ partial class Window:Form{
     static readonly Color Ink=Color.FromArgb(23,50,68),Teal=Color.FromArgb(0,112,101),Pale=Color.FromArgb(230,244,240),Muted=Color.FromArgb(73,97,110);
     Panel target,use,pub,tools,advanced,area,header,footer;
     Label updateStatus,empty;
-    Button inspectButton,guideButton,refresh;
+    Button autoRetry,fixNetwork,inspectButton,guideButton,refresh;
     Panel indicator;
     bool ready;
     Button tabUse,tabPub,fold,copy,how,unc,open,drop,retry,details,shareBtn;
@@ -85,7 +85,7 @@ partial class Window:Form{
         updateStatus.Text=text;tips.SetToolTip(updateStatus,detail??text);
     }
     public Window(){
-        Text="网络盘助手 1.0";Font=new Font("Microsoft YaHei UI",10);ForeColor=Ink;BackColor=Color.FromArgb(240,244,247);
+        Text="网络盘助手 1.0.1";Font=new Font("Microsoft YaHei UI",10);ForeColor=Ink;BackColor=Color.FromArgb(240,244,247);
         StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.None;
         ClientSize=new Size(822,696);MinimumSize=new Size(660,495);
         area=new Panel{Dock=DockStyle.Fill,AutoScroll=true};Controls.Add(area);
@@ -100,7 +100,7 @@ partial class Window:Form{
         indicator=Put(new Panel{BackColor=Teal},tabUse.Left+15,62,90,4);
         indicator.Anchor=AnchorStyles.Top|AnchorStyles.Right;
         target=footer;
-        L("v1.0",22,9,58,30,true).ForeColor=Teal;
+        L("v1.0.1",22,9,58,30,true).ForeColor=Teal;
         updateStatus=L("就绪",82,9,footer.Width-402,30);
         updateStatus.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;
         inspectButton=B("检测环境",footer.Width-314,6,96,Inspect);
@@ -140,7 +140,7 @@ partial class Window:Form{
     }
     void FlagHint(){
         remember=Flag("记住访问密码",20,156,180);
-        L("优先使用已保存的匹配凭据",320,156,430);
+        L("仅勾选重连不会保存密码，已存凭据不会被覆盖",320,156,430);
     }
     void Paste(){
         var t=Ticket.Parse(Clipboard.GetText());
@@ -180,15 +180,19 @@ partial class Window:Form{
         shareBtn=B("开启共享",532,176,222,Publish,true,46);
         L("选中下方的共享后复制",20,241,237,34,true);
         copy=B("复制分享码",259,240,144,()=>Copy(0));unc=B("复制网络路径",413,240,150,()=>Copy(1));how=B("复制手动说明",573,240,181,()=>Copy(2));
-        advanced=Put(new Panel{Visible=false,BackColor=Color.FromArgb(241,246,248)},15,287,742,142);
+        advanced=Put(new Panel{Visible=false,BackColor=Color.FromArgb(241,246,248)},15,287,742,219);
         target=advanced;
-        sync=Flag("同步添加文件夹权限",12,4,230,true);
-        allow=Flag("同子网放行 SMB",266,4,220);
-        find=Flag("开启网络发现",12,37,230);
-        print=Flag("开启文件和打印机共享",266,37,260);
-        L("复制时使用的地址",12,77,169);address=Combo(186,78,304);
-        L("默认使用本机名称",507,77,204);
-        L("网络选项仅在新建时应用。发现和打印规则限专用网络，可能影响其他共享。",12,109,725);
+        sync=Flag("自动补齐这个账号的文件夹权限",14,6,337,true);
+        L("建议保留。只在权限不足时补齐读取或修改权限。",354,6,383);
+        find=Flag("让别人在「网络」里找到这台电脑",14,39,337);
+        L("已有共享？请点下方「修复网络发现」。",354,39,383);
+        allow=Flag("允许同网段电脑连接共享文件夹",14,72,337);
+        L("共享路径也连不上时再考虑。会影响本机其他共享。",354,72,383);
+        print=Flag("启用系统文件和打印机共享规则",14,105,337);
+        L("通常不用勾。会打开更多专用网络防火墙规则。",354,105,383);
+        L("复制时使用的地址",14,147,169);address=Combo(186,147,304);
+        L("默认使用本机名称",507,147,204);
+        L("勾选项在新建共享时生效。网络发现和系统共享规则对整台电脑生效，停止共享后仍会保留。",14,184,718);
         folder.TextChanged+=(s,e)=>{
             string p=folder.Text.Trim().Trim('"').TrimEnd('\\');
             try{name.Text=Path.GetFileName(p);}catch{name.Clear();}
@@ -214,7 +218,10 @@ partial class Window:Form{
     }
     void BuildList(){
         target=tools;
-        section=L("",20,10,500,31,true);
+        section=L("",20,10,285,31,true);
+        autoRetry=B("登录重试设置",304,9,166,RetrySettings,false,30);
+        fixNetwork=B("修复网络发现",484,9,166,FixNetwork,false,30);
+        foreach(var b in new[]{autoRetry,fixNetwork}){b.BackColor=Pale;b.ForeColor=Teal;}
         refresh=B("刷新",670,9,84,()=>RefreshList(null),false,30);refresh.BackColor=Color.White;refresh.ForeColor=Teal;
         rows=Put(new ListView{View=View.Details,FullRowSelect=true,MultiSelect=false,HideSelection=false,BorderStyle=BorderStyle.None,HeaderStyle=ColumnHeaderStyle.Nonclickable},20,51,734,119);
         rows.SmallImageList=new ImageList{ImageSize=new Size(1,30)};
@@ -231,14 +238,14 @@ partial class Window:Form{
         area.AutoScrollPosition=Point.Empty;
         advanced.Visible=expanded;
         fold.Text=expanded?"收起选项  ▴":"高级选项  ▾";
-        pub.Height=expanded?441:296;
+        pub.Height=expanded?518:296;
         tools.Top=(sharing?pub.Bottom:use.Bottom)+14;
         LayoutShell();
     }
     void Switch(bool tab){
         if(busy)return;sharing=tab;lastAction=null;
         Navigation(tabUse,!tab);Navigation(tabPub,tab);indicator.Left=(tab?tabPub:tabUse).Left+15;
-        use.Visible=!tab;pub.Visible=tab;details.Visible=tab;retry.Visible=!tab;
+        use.Visible=!tab;pub.Visible=tab;details.Visible=tab;retry.Visible=!tab;autoRetry.Visible=!tab;
         drop.Text=tab?"停止共享":"断开网络盘";
         rows.Items.Clear();rows.Columns.Clear();
         string[] labels=tab?new[]{"共享名称","本地路径","权限","来源","状态"}:new[]{"盘符","网络路径","状态","重连","来源"};
@@ -313,7 +320,7 @@ partial class Window:Form{
         var r=FormData("publish");Ticket.CheckName(r.name);
         if(!Engine.ValidName(r.user)||r.password.Length==0)throw new Exception("请填写分享电脑的本地账号和密码。");
         if(r.create&&confirm.Text!=r.password)throw new Exception("两次输入的新密码不一致。");
-        string extra=(r.create?"新建本地账号 "+r.user+"，停止共享后保留。\r\n":"")+(r.allow?"向同子网放行专用及域网络 TCP 445。\r\n":"")+(r.discovery?"开启专用网络发现规则，启动发现服务。\r\n":"")+(r.print?"开启专用网络文件和打印机共享规则。\r\n":"");
+        string extra=(r.create?"新建本地账号 "+r.user+"，停止共享后保留。\r\n":"")+(r.allow?"允许专用和域网络中同网段电脑连接共享文件夹（TCP 445）。\r\n":"")+(r.discovery?"开启专用网络发现规则，将发现服务设为自动并启动。\r\n":"")+(r.print?"开启专用网络文件和打印机共享规则。\r\n":"");
         if(extra.Length>0&&!Ask(extra+"网络变更可影响其他共享。发现和打印设置为系统级，停止共享后保留。继续吗？"))return;
         Run(()=>Bridge.Ask(r),msg=>{
             lastAction=msg;Note(msg);
@@ -344,6 +351,17 @@ partial class Window:Form{
         else ShowFolder(row.key+"\\");
     }
     static void ShowFolder(string p){Process.Start(new ProcessStartInfo("explorer.exe","\""+p+"\""){UseShellExecute=true});}
+    void RetrySettings(){
+        if(Bridge.Admin())throw new Exception("请正常双击启动，使用当前桌面的普通账号设置登录重试。");
+        bool on=Engine.RetryEnabled();
+        if(!Ask(on?"登录重试已开启。要关闭本工具的后台重试吗？Windows 原有盘符和重连设置都会保留。":
+            "开启登录重试？每次登录时，本机将启动此程序的无窗口任务，网络就绪后尝试读取本工具的持久映射。最多六轮，不保存密码，不操作原有盘。\r\n\r\n请保持程序位置不变。可再次点此按钮关闭。"))return;
+        Engine.SetRetry(!on);Note(on?"已关闭登录重试。":"已开启登录重试。若 Windows 未保存所需凭据，仍可能需要手动登录。");
+    }
+    void FixNetwork(){
+        if(!Ask("仅在可信专用网络上使用。将启用本机专用网络发现规则，设置两项发现服务自动启动，使本机可被发现。此设置影响整台电脑。\r\n\r\n不会更改共享、账号或文件权限。确认继续？"))return;
+        Run(()=>Bridge.Ask(new Request{op="discover"}),msg=>Note(msg));
+    }
     void Retry(){
         var row=Current;Run(()=>{Engine.Reconnect(row);return row.key;},id=>{Note("目录可以读取。");RefreshList(id);ShowFolder(id+"\\");});
     }
@@ -362,6 +380,7 @@ partial class Window:Form{
     }
     void Inspect(){
         var r=FormData(sharing?"inspect":"client");
+        if(!sharing&&Current!=null&&r.folder.Length==0){r.folder=Current.path;r.user="";}
         if(sharing&&Current!=null&&folder.Text.Length==0){r.name=Current.key;r.folder=Current.path;}
         Run(()=>sharing?Bridge.Ask(r):Engine.Diagnose(r),Report);
     }
@@ -370,10 +389,11 @@ partial class Window:Form{
     }
     [STAThread]static void Main(string[] args){
         try{
+            if(args.Length==1&&args[0]=="/retry-owned"){try{if(!Bridge.Admin())Engine.LoginRetry();}catch{}return;}
             if(args.Length==3&&args[0]=="/task"){Bridge.Worker(args[1],int.Parse(args[2]));return;}
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             Application.ThreadException+=(s,e)=>MessageBox.Show(e.Exception.Message,"操作未完成");
             Application.Run(new Window());
-        }catch(Exception e){MessageBox.Show(e.Message,"网络盘助手 1.0");}
+        }catch(Exception e){MessageBox.Show(e.Message,"网络盘助手 1.0.1");}
     }
 }

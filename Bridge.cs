@@ -34,6 +34,7 @@ static class Bridge {
             case "publish":return Engine.Publish(r);
             case "stop":Engine.Stop(r.name);return "已停止此共享。账号、文件和其他共享保留。";
             case "details":return Engine.Details(r.name);
+            case "discover":return Engine.RepairDiscovery();
             case "inspect":return Engine.Diagnose(r);
             default:throw new Exception("未知操作");
         }

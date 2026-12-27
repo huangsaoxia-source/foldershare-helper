@@ -131,7 +131,7 @@ public static partial class Engine {
         try{
             using(var identity=Authenticate(r,ref made,ref sid)){
                 bool enough=CanAccess(path,identity,r.write);
-                if(!enough&&!r.sync)throw new Exception("账号缺少目录权限。请开启同步权限或先检查文件夹的安全设置。");
+                if(!enough&&!r.sync)throw new Exception("账号缺少目录权限。请勾选「自动补齐这个账号的文件夹权限」或检查文件夹的安全设置。");
                 if(!enough){
                     Grant(path,sid,r.write,out before,out after);acl=true;
                     if(!CanAccess(path,identity,r.write))throw new Exception("账号仍无所需权限。请检查拒绝规则或上级目录权限。");

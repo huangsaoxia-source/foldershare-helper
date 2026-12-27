@@ -55,3 +55,9 @@ PASS already restored noop
 PASS preserve external permission edits
 PASS new grant reversible
 PASS no removal without snapshot
+PASS persistent own eligible
+PASS skip external
+PASS skip temporary
+PASS skip local
+PASS stop on auth failure
+PASS allow network recovery

@@ -31,11 +31,12 @@ class UiCheck{
   Check(Get<Label>("status").Text=="已映射","update feedback isolated");
   Check(Get<Label>("updateStatus").Parent==Get<Panel>("footer"),"version message fixed in footer");
   Check(Get<Button>("updateButton").Parent==Get<Panel>("footer"),"footer action");
-  Check(f.Text=="网络盘助手 1.0","version 1.0");
+  Check(f.Text=="网络盘助手 1.0.1","version 1.0.1");
   f.GetType().GetMethod("ClearNote",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(f,null);
   Get<Label>("empty").Visible=false;
   Get<Label>("section").Text="我的网络盘   ·   1 项";
   Get<ListView>("rows").Items.Add(new ListViewItem(new[]{"Z:",@"\\OFFICE-PC\设计素材","已连接","是","本工具"}));
+  Check(Get<Button>("fixNetwork").Visible&&Get<Button>("autoRetry").Visible,"repair available for existing drives");
   Snap("client");
   Click("tabPub");Check(Application.OpenForms.Count==1&&Get<Panel>("pub").Visible,"one window");
   Check(!Get<TextBox>("account").Enabled,"account waits for folder");
@@ -48,6 +49,7 @@ class UiCheck{
   Get<Label>("empty").Visible=false;
   Get<Label>("section").Text="本机共享   ·   1 项";
   Get<ListView>("rows").Items.Add(new ListViewItem(new[]{"设计素材",@"D:\设计素材","只读","本工具","已发布"}));
+  Check(Get<Button>("fixNetwork").Visible&&!Get<Button>("autoRetry").Visible,"discovery available on host");
   Snap("share");
   Get<TextBox>("secret").Text="placeholder";Get<TextBox>("account").Text="测试用户";Check(Get<TextBox>("secret").Text=="","clear password on account change");Get<TextBox>("account").Text="设计组";
   Check(Get<TextBox>("secret").UseSystemPasswordChar,"sharing password masked");
@@ -56,12 +58,14 @@ class UiCheck{
   Get<CheckBox>("newAccount").Checked=true;Check(Get<TextBox>("confirm").Visible,"confirm only on creation");
   Get<CheckBox>("newAccount").Checked=false;Check(!Get<TextBox>("confirm").Visible,"hide confirm");
   Click("fold");Check(Get<Panel>("footer").Bottom==f.ClientSize.Height,"fixed footer when expanded");Check(Get<Panel>("advanced").Visible,"expand");
+  Check(Get<CheckBox>("sync").Checked&&Get<CheckBox>("find").Text.Contains("找到这台电脑"),"plain sharing options");
+  Snap("advanced");
   Click("tabUse");Check(Get<TextBox>("user").Text=="设计组","preserve client input");
   Click("tabPub");Check(Get<TextBox>("account").Text=="设计组","preserve host input");
   Check(!Get<Button>("drop").Enabled,"no destructive action without selection");
   var info=a.GetType("ReleaseInfo");
   object r=Activator.CreateInstance(info);
-  info.GetField("Version").SetValue(r,new Version("6.1.3"));
+  info.GetField("Version").SetValue(r,new Version("6.1.4"));
   info.GetField("Source").SetValue(r,"https://cnb.cool/");
   info.GetField("Notes").SetValue(r,"演示更新说明（仅作界面示例）\r\n\r\n• 改进文件夹选择体验\r\n• 优化连接提示\r\n• 保留原有共享与映射");
   info.GetField("Date").SetValue(r,"2026-12-26");
