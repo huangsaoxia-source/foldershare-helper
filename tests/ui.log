@@ -5,16 +5,24 @@ PASS password masked
 PASS update feedback isolated
 PASS version message fixed in footer
 PASS footer action
-PASS version 1.0.3
-PASS repair available for existing drives
+PASS version 1.0.4
+PASS settings fixed in footer
 PASS diagnostics visible
 PASS one window
 PASS account waits for folder
+PASS select folder first
+PASS external protected
+PASS selected copy and menu
+PASS managed menu includes stop
+PASS external menu read only
+PASS settings navigation
+PASS selection retained after settings
 PASS account enabled after folder
 PASS no create or save by default
-PASS discovery available on host
+PASS share credentials on demand
 PASS password sharing opt-in
 PASS no edit without owned selection
+PASS no main scrollbar
 PASS clear password on account change
 PASS sharing password masked
 PASS network modifications opt-in
@@ -24,6 +32,10 @@ PASS hide confirm
 PASS fixed footer when expanded
 PASS expand
 PASS plain sharing options
+PASS no settings scrollbar
+PASS settings does not move update status
+PASS settings back restores list
+PASS preserve folder
 PASS preserve client input
 PASS preserve host input
 PASS no destructive action without selection

@@ -85,8 +85,8 @@ Assert-Ok ((Test-SessionMatch 77 0) -ne '') 'shell startup pending'
 Assert-Ok ((Test-SessionMatch 4294967300 4) -ne '') 'full logon identifier compared'
 Assert-Ok ((Get-Content -Raw Window.cs) -notmatch 'if\(Bridge.Admin\(\)\)throw') 'no blanket admin block'
 
-Assert-Ok ($asm.GetName().Version.ToString(3) -eq '1.0.3') 'assembly ID'
-Assert-Ok ([Diagnostics.FileVersionInfo]::GetVersionInfo($f).ProductVersion -eq '1.0.3') 'product ID'
+Assert-Ok ($asm.GetName().Version.ToString(3) -eq '1.0.4') 'assembly ID'
+Assert-Ok ([Diagnostics.FileVersionInfo]::GetVersionInfo($f).ProductVersion -eq '1.0.4') 'product ID'
 Assert-Ok ($asm.GetManifestResourceNames() -contains 'FolderShare.png') 'embedded branding'
 $t=[Ticket]::FromPath('\\Test-pc\文件','Tester')
 $demo='x|&中文 !'

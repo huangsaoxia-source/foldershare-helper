@@ -83,7 +83,7 @@ partial class Window {
     }
     void CopyCode(Item item,Ticket t){
         string pw="";
-        if(withSecret.Checked){
+        if(withSecret.Enabled&&withSecret.Checked){
             if(!item.own||String.IsNullOrEmpty(item.account))throw new Exception("原有共享只能复制不含密码的分享码。");
             if(!Ask("拿到分享码的人都能读出密码，并可能访问这个账号有权打开的其他共享。剪贴板历史或同步也可能保留它。\r\n只可发送给可信的人，不要使用个人登录密码。仍要复制吗？"))return;
             if(account.Text.Equals(t.User,StringComparison.OrdinalIgnoreCase))pw=secret.Text;
