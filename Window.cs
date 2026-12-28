@@ -42,7 +42,7 @@ partial class Window:Form{
     Button B(string text,int x,int y,int w,Action click,bool primary=false,int height=36){
         var b=Put(new Button{Text=text,UseVisualStyleBackColor=false,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand},x,y,w,height);
         b.FlatAppearance.BorderSize=0;PaintButton(b,primary);
-        b.Click+=(s,e)=>{try{click();}catch(Exception ex){Note(ex.Message,true);}};
+        b.Click+=(s,e)=>{try{click();}catch(Exception ex){lastFailure=FailureTag(ex);Note(ex.Message,true);}};
         return b;
     }
     void PaintButton(Button b,bool on){
@@ -69,10 +69,13 @@ partial class Window:Form{
         tools.Height=232+extra;
         rows.Height=119+extra-(status.Text.Length>0?45:0);status.Top=rows.Bottom+2;
         empty.Top=rows.Top+42+extra/2;
-        open.Top=retry.Top=details.Top=drop.Top=tools.Height-50;
+        edit.Top=visitors.Top=open.Top=retry.Top=details.Top=drop.Top=tools.Height-50;
         area.AutoScrollMinSize=new Size(802,tools.Bottom-offset+14);
     }
     void Brand(object sender,PaintEventArgs e){
+        using(var stream=typeof(Window).Assembly.GetManifestResourceStream("FolderShare.png")){
+            if(stream!=null){using(var logo=Image.FromStream(stream)){e.Graphics.DrawImage(logo,17,12,42,42);}return;}
+        }
         var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
         using(var fill=new SolidBrush(Teal))using(var pen=new Pen(Teal,2.3f)){
             g.DrawLines(pen,new[]{new Point(24,32),new Point(29,20),new Point(49,20),new Point(54,32)});
@@ -85,7 +88,7 @@ partial class Window:Form{
         updateStatus.Text=text;tips.SetToolTip(updateStatus,detail??text);
     }
     public Window(){
-        Text="网络盘助手 1.0.2";Font=new Font("Microsoft YaHei UI",10);ForeColor=Ink;BackColor=Color.FromArgb(240,244,247);
+        try{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);}catch{} Text="网络盘助手 1.0.3";Font=new Font("Microsoft YaHei UI",10);ForeColor=Ink;BackColor=Color.FromArgb(240,244,247);
         StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.None;
         ClientSize=new Size(822,696);MinimumSize=new Size(660,495);
         area=new Panel{Dock=DockStyle.Fill,AutoScroll=true};Controls.Add(area);
@@ -100,10 +103,10 @@ partial class Window:Form{
         indicator=Put(new Panel{BackColor=Teal},tabUse.Left+15,62,90,4);
         indicator.Anchor=AnchorStyles.Top|AnchorStyles.Right;
         target=footer;
-        L("v1.0.2",22,9,58,30,true).ForeColor=Teal;
+        L("v1.0.3",22,9,58,30,true).ForeColor=Teal;
         updateStatus=L("就绪",82,9,footer.Width-402,30);
         updateStatus.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;
-        inspectButton=B("检测环境",footer.Width-314,6,96,Inspect);
+        inspectButton=B("网络诊断",footer.Width-314,6,96,Inspect);
         guideButton=B("使用教程",footer.Width-216,6,96,Guide);
         updateButton=B("检查更新",footer.Width-118,6,98,()=>CheckUpdate(true));
         foreach(var b in new[]{inspectButton,guideButton,updateButton})BottomLink(b);
@@ -111,7 +114,7 @@ partial class Window:Form{
         pub=Put(new Panel{BackColor=Color.White,Visible=false},24,14,774,296);
         tools=Put(new Panel{BackColor=Color.White},24,311,774,232);
         BuildUse();BuildShare();BuildList();ready=true;area.Resize+=(s,e)=>LayoutShell();
-        Shown+=(s,e)=>{Switch(false);CheckUpdate(false);var issue=Bridge.DesktopIssue();if(issue.Length>0)Note(issue,true);};
+        Shown+=(s,e)=>{if(Environment.OSVersion.Platform==PlatformID.Win32NT&&Bridge.DesktopIssue()=="")StartRecovery();Switch(false);CheckUpdate(false);var issue=Bridge.DesktopIssue();if(issue.Length>0)Note(issue,true);};
         Activated+=(s,e)=>{if(!busy&&pending!=null)BeginInvoke((Action)Offer);};
         FormClosing+=(s,e)=>{if(busy){e.Cancel=true;Note("正在处理，请完成后再关闭。");}};
     }
@@ -124,10 +127,10 @@ partial class Window:Form{
         target=use;
         L("共享路径",20,10,300,30,true);
         L("输入网络路径，或从剪贴板粘贴分享码",392,11,362).TextAlign=ContentAlignment.MiddleRight;
-        path=Box(20,51,567);
+        path=Box(20,51,567);path.MaxLength=4096;
         var paste=B("粘贴分享码 / 路径",598,44,156,Paste);paste.BackColor=Pale;paste.ForeColor=Teal;
-        path.TextChanged+=(s,e)=>{if(!changing){password.Clear();user.Clear();}};
-        path.KeyDown+=(s,e)=>{if(e.Control&&e.KeyCode==Keys.V){e.SuppressKeyPress=true;try{Paste();}catch(Exception ex){Note(ex.Message,true);}}};
+        path.TextChanged+=(s,e)=>{if(!changing){alternate="";password.Clear();user.Clear();}};
+        path.KeyDown+=(s,e)=>{if(e.Control&&e.KeyCode==Keys.V){e.SuppressKeyPress=true;try{Paste();}catch(Exception ex){lastFailure=FailureTag(ex);Note(ex.Message,true);}}};
         L("访问账号",20,91,270,28,true);L("访问密码",320,91,180,28,true);
         user=Box(20,123,276);password=Box(320,123,304,true);
         var visible=Flag("显示密码",643,120,115);visible.CheckedChanged+=(s,e)=>password.UseSystemPasswordChar=!visible.Checked;
@@ -144,13 +147,7 @@ partial class Window:Form{
     }
     void Paste(){
         var t=Ticket.Parse(Clipboard.GetText());
-        changing=true;path.Text=t.Path;changing=false;
-        user.Text=t.User;password.Clear();
-        try{
-            bool saved=Engine.HasLogin(t);
-            Note(saved?"已找到匹配的 Windows 凭据，点「映射并打开」即可。":"请确认路径，填入对方提供的账号和密码。");
-            if(!saved){if(user.Text.Length==0)user.Focus();else password.Focus();}
-        }catch(Exception e){Note(e.Message,true);}
+        ApplyCode(t);
     }
     void BuildShare(){
         target=pub;
@@ -174,13 +171,21 @@ partial class Window:Form{
             again.Visible=confirm.Visible=newAccount.Checked;helpAccount.Visible=!newAccount.Checked;
             confirm.Clear();if(newAccount.Checked){secret.Clear();Note("仅当本机没有这个账号时才勾选新建。重名会停止，不会改密。");}
         };
-        store.CheckedChanged+=(s,e)=>{if(!store.Checked&&loaded)try{Bridge.Save("","",false);}catch(Exception ex){Note(ex.Message,true);}};
+        store.CheckedChanged+=(s,e)=>{if(!store.Checked&&loaded)try{Bridge.Save("","",false);}catch(Exception ex){lastFailure=FailureTag(ex);Note(ex.Message,true);}};
         write=Flag("允许修改和删除（默认只读）",20,184,330);
         fold=B("高级选项  ▾",353,181,158,()=>{expanded=!expanded;Relayout();});
         shareBtn=B("开启共享",532,176,222,Publish,true,46);
-        L("选中下方的共享后复制",20,241,237,34,true);
+        withSecret=Flag("分享码包含密码",20,242,215);
+        try{withSecret.Checked=Convert.ToInt32(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\FolderShare6","IncludePassword",0))==1;}catch{}
+        withSecret.Click+=(s,e)=>{
+            try{
+                bool keep=withSecret.Checked&&Ask("以后也默认勾选「分享码包含密码」吗？只记住选项，不保存密码。选「否」仅本次开启。每次复制仍需确认。");
+                Microsoft.Win32.Registry.SetValue(@"HKEY_CURRENT_USER\Software\FolderShare6","IncludePassword",keep?1:0);
+            }catch{Note("无法保存分享码偏好。",true);}
+        };
+        tips.SetToolTip(withSecret,"默认关闭。含密码的分享码可以还原密码，请只私发给可信的人。");
         copy=B("复制分享码",259,240,144,()=>Copy(0));unc=B("复制网络路径",413,240,150,()=>Copy(1));how=B("复制手动说明",573,240,181,()=>Copy(2));
-        advanced=Put(new Panel{Visible=false,BackColor=Color.FromArgb(241,246,248)},15,287,742,219);
+        advanced=Put(new Panel{Visible=false,BackColor=Color.FromArgb(241,246,248)},15,287,742,270);
         target=advanced;
         sync=Flag("自动补齐这个账号的文件夹权限",14,6,337,true);
         L("建议保留。只在权限不足时补齐读取或修改权限。",354,6,383);
@@ -193,6 +198,9 @@ partial class Window:Form{
         L("复制时使用的地址",14,147,169);address=Combo(186,147,304);
         L("默认使用本机名称",507,147,204);
         L("勾选项在新建共享时生效。网络发现和系统共享规则对整台电脑生效，停止共享后仍会保留。",14,184,718);
+        networkLabel=L("网络类型",14,222,300,36,true);
+        B("切换为专用",326,222,145,()=>NetworkAction(false));
+        B("使用推荐设置",490,222,229,()=>{sync.Checked=true;find.Checked=true;print.Checked=allow.Checked=false;write.Checked=false;Note("已选择只读、补齐权限和网络发现。开启共享时才应用。");});
         folder.TextChanged+=(s,e)=>{
             string p=folder.Text.Trim().Trim('"').TrimEnd('\\');
             try{name.Text=Path.GetFileName(p);}catch{name.Clear();}
@@ -230,22 +238,24 @@ partial class Window:Form{
         rows.SelectedIndexChanged+=(s,e)=>Buttons();
         rows.DoubleClick+=(s,e)=>{if(open.Enabled)open.PerformClick();};
         open=B("打开文件夹",18,248,148,Open);
-        details=B("查看权限与路径",178,248,182,Details);
+        details=B("权限与路径",178,248,158,Details);
         retry=B("重新连接",178,248,148,Retry);
+        edit=B("修改共享",346,248,106,Manage);
+        visitors=B("访问用户",466,248,110,()=>{var r=Current;Run(()=>Bridge.Ask(new Request{op="files",name=r.key}),Report);});
         drop=B("断开网络盘",586,248,169,Remove);drop.ForeColor=Color.Firebrick;
     }
     void Relayout(){
         area.AutoScrollPosition=Point.Empty;
-        advanced.Visible=expanded;
+        advanced.Visible=expanded;if(expanded)RefreshProfile();
         fold.Text=expanded?"收起选项  ▴":"高级选项  ▾";
-        pub.Height=expanded?518:296;
+        pub.Height=expanded?569:296;
         tools.Top=(sharing?pub.Bottom:use.Bottom)+14;
         LayoutShell();
     }
     void Switch(bool tab){
         if(busy)return;sharing=tab;lastAction=null;
         Navigation(tabUse,!tab);Navigation(tabPub,tab);indicator.Left=(tab?tabPub:tabUse).Left+15;
-        use.Visible=!tab;pub.Visible=tab;details.Visible=tab;retry.Visible=!tab;autoRetry.Visible=!tab;
+        use.Visible=!tab;pub.Visible=tab;details.Visible=tab;edit.Visible=visitors.Visible=tab;retry.Visible=!tab;autoRetry.Visible=!tab;
         drop.Text=tab?"停止共享":"断开网络盘";
         rows.Items.Clear();rows.Columns.Clear();
         string[] labels=tab?new[]{"共享名称","本地路径","权限","来源","状态"}:new[]{"盘符","网络路径","状态","重连","来源"};
@@ -262,7 +272,7 @@ partial class Window:Form{
     void Buttons(){
         var r=Current;bool live=r!=null&&r.state!="未发布";
         open.Enabled=live;drop.Enabled=r!=null&&r.own;
-        details.Enabled=sharing&&live;retry.Enabled=!sharing&&r!=null;
+        edit.Enabled=sharing&&live&&r.own;visitors.Enabled=sharing&&live;details.Enabled=sharing&&live;retry.Enabled=!sharing&&r!=null;
         copy.Enabled=unc.Enabled=how.Enabled=sharing&&live;
     }
     void ClearNote(){
@@ -289,7 +299,7 @@ partial class Window:Form{
             var items=sharing?Engine.Local():Engine.Drives();
             foreach(var r in items){
                 var row=new ListViewItem(r.Cells(sharing)){Tag=r};
-                rows.Items.Add(row);if(r.key==select){row.Selected=true;row.EnsureVisible();}
+                rows.Items.Add(row);if(!sharing)VerifyRow(row,r);if(r.key==select){row.Selected=true;row.EnsureVisible();}
             }
             empty.Text=sharing?"还没有共享文件夹，选择上方的文件夹开始分享。":"还没有映射网络盘，粘贴分享码即可开始。";
             empty.Visible=items.Count==0&&status.Text.Length==0;
@@ -300,7 +310,7 @@ partial class Window:Form{
     void Copy(int kind){
         var r=Current;
         var t=new Ticket{Host=address.Text.Length==0?Environment.MachineName:address.Text,Share=r.key,User=r.account??""};
-        string result=kind==0?t.Encode():t.Path;
+        if(kind==0){CopyCode(r,t);return;}string result=t.Path;
         if(kind==2)result="打开「文件资源管理器」，把下一行粘贴到顶部地址栏后按回车。\r\n"+t.Path+"\r\n也可在「网络」中双击 "+Environment.MachineName+"，打开「"+r.key+"」。\r\n"+
            (t.User.Length>0?"访问账号 "+Environment.MachineName+"\\"+t.User:"请向分享方确认账号")+"，密码请单独索取。\r\n需要固定盘符时，右键共享文件夹，选「映射网络驱动器」，勾选登录时重新连接。";
         Clipboard.SetDataObject(result,true,6,80);Note("已复制「"+r.key+"」的"+new[]{"分享码","网络路径","手动访问说明"}[kind]+"，不含密码。");
@@ -313,7 +323,7 @@ partial class Window:Form{
         busy=true;header.Enabled=footer.Enabled=area.Enabled=false;UseWaitCursor=true;
         Note("正在处理，请稍候。需要授权时请查看 Windows 提示。");
         try{var result=await Task.Run(work);area.Enabled=true;done(result);}
-        catch(Exception e){Note(e.Message,true);}
+        catch(Exception e){lastFailure=FailureTag(e);Note(e.Message,true);}
         finally{header.Enabled=footer.Enabled=area.Enabled=true;busy=false;UseWaitCursor=false;Buttons();if(pending!=null)BeginInvoke((Action)Offer);}
     }
     void Publish(){
@@ -321,26 +331,35 @@ partial class Window:Form{
         if(!Engine.ValidName(r.user)||r.password.Length==0)throw new Exception("请填写分享电脑的本地账号和密码。");
         if(r.create&&confirm.Text!=r.password)throw new Exception("两次输入的新密码不一致。");
         string extra=(r.create?"新建本地账号 "+r.user+"，停止共享后保留。\r\n":"")+(r.allow?"允许专用和域网络中同网段电脑连接共享文件夹（TCP 445）。\r\n":"")+(r.discovery?"开启专用网络发现规则，将发现服务设为自动并启动。\r\n":"")+(r.print?"开启专用网络文件和打印机共享规则。\r\n":"");
-        if(extra.Length>0&&!Ask(extra+"网络变更可影响其他共享。发现和打印设置为系统级，停止共享后保留。继续吗？"))return;
+        if(!Prepare(r,extra))return;
         Run(()=>Bridge.Ask(r),msg=>{
             lastAction=msg;Note(msg);
             if(store.Checked)try{Bridge.Save(r.user,r.password,true);}catch{Note("共享已创建，但无法记住账号密码。",true);}
-            else secret.Clear();
+            else if(!withSecret.Checked)secret.Clear();
             newAccount.Checked=false;confirm.Clear();
-            RefreshList(r.name);
+            RefreshProfile();RefreshList(r.name);
         });
     }
     void Map(){
         Bridge.RequireDesktop();
-        if(path.Text.TrimStart().StartsWith("ND6-")||path.Text.TrimStart().StartsWith("ND5-")){
-            var parsed=Ticket.Parse(path.Text);changing=true;path.Text=parsed.Path;changing=false;user.Text=parsed.User;
-            Note("已识别分享码，请核对目标并输入密码。");return;
-        }
+        if(!path.Text.TrimStart().StartsWith(@"\\")){ApplyCode(Ticket.Parse(path.Text));return;}
         var t=Ticket.FromPath(path.Text,user.Text);
         string pw=password.Text,letter=drive.SelectedIndex>0?drive.Text:null;
         bool persist=reconnect.Checked,save=remember.Checked;
+        t.Alternate=alternate;
+        if(persist&&!save&&pw.Length>0&&!Engine.HasLogin(t)){
+            save=Ask("登录后自动重连可能需要密码。是否让 Windows 在这台电脑记住访问密码？选「否」仅继续映射，不保存。");
+            remember.Checked=save;
+        }
         string note=null;
-        Run(()=>Engine.Map(t,pw,letter,persist,save,out note),id=>{
+        Run(()=>{
+            if(t.CanOfferAlternate()){
+                bool trusted=(bool)Invoke((Func<bool>)(()=>Ask("电脑名暂时连不上。分享码的备用地址 "+t.Alternate+" 可达，名称记录吻合。请向分享方核对地址，确认后才会向此地址发送凭据。使用备用地址吗？")));
+                if(!trusted)throw new Exception("已取消备用地址连接。");
+                t.Host=t.Alternate;
+            }
+            return Engine.Map(t,pw,letter,persist,save,out note);
+        },id=>{
             password.Clear();lastAction=note??"已映射到 "+id+" 并验证可以列出文件。";Note(lastAction);RefreshList(id);ShowFolder(id+"\\");
         });
     }
@@ -351,17 +370,17 @@ partial class Window:Form{
         else ShowFolder(row.key+"\\");
     }
     static void ShowFolder(string p){Process.Start(new ProcessStartInfo("explorer.exe","\""+p+"\""){UseShellExecute=true});}
+    static void StartRecovery(){
+        try{if(Engine.RetryEnabled())Process.Start(new ProcessStartInfo(Application.ExecutablePath,"/retry-owned"){UseShellExecute=false});}catch{}
+    }
     void RetrySettings(){
         Bridge.RequireDesktop();
         bool on=Engine.RetryEnabled();
         if(!Ask(on?"登录重试已开启。要关闭本工具的后台重试吗？Windows 原有盘符和重连设置都会保留。":
-            "开启登录重试？每次登录时，本机将启动此程序的无窗口任务，网络就绪后尝试读取本工具的持久映射。最多六轮，不保存密码，不操作原有盘。\r\n\r\n请保持程序位置不变。可再次点此按钮关闭。"))return;
-        Engine.SetRetry(!on);Note(on?"已关闭登录重试。":"已开启登录重试。若 Windows 未保存所需凭据，仍可能需要手动登录。");
+            "开启登录重试？登录后程序在后台等待网络就绪，并在网络恢复时重试本工具的持久映射。每轮最多六次，之后每五分钟检查。公用网络暂停，不保存密码，不操作原有盘。\r\n\r\n请保持程序位置不变。可再次点此按钮关闭。"))return;
+        Engine.SetRetry(!on);if(!on)StartRecovery();Note(on?"已关闭登录重试。":"已开启登录重试。若 Windows 未保存所需凭据，仍可能需要手动登录。");
     }
-    void FixNetwork(){
-        if(!Ask("仅在可信专用网络上使用。将启用本机专用网络发现规则，设置两项发现服务自动启动，使本机可被发现。此设置影响整台电脑。\r\n\r\n不会更改共享、账号或文件权限。确认继续？"))return;
-        Run(()=>Bridge.Ask(new Request{op="discover"}),msg=>Note(msg));
-    }
+    void FixNetwork(){NetworkAction(true);}
     void Retry(){
         Bridge.RequireDesktop();
         var row=Current;Run(()=>{Engine.Reconnect(row);return row.key;},id=>{Note("目录可以读取。");RefreshList(id);ShowFolder(id+"\\");});
@@ -373,18 +392,12 @@ partial class Window:Form{
         if(!Ask((sharing?"停止共享将中断他人访问，请先通知对方保存文件。":"确认断开这个网络盘？请先保存文件。")+"\r\n"+r.key+"   "+r.path))return;
         Run(()=>{if(sharing)return Bridge.Ask(new Request{op="stop",name=r.key});Engine.Disconnect(r);return "已断开所选网络盘，原文件和已有凭据保留。";},msg=>{lastAction=msg;Note(msg);RefreshList(null);});
     }
-    void Report(string msg){
-        Note("检查完成，未自动修改配置。");
-        using(var report=new Form{Text="检查结果",StartPosition=FormStartPosition.CenterParent,Size=new Size(625,468),Font=Font}){
-            report.Controls.Add(new TextBox{Text=msg,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,BackColor=Color.White,Dock=DockStyle.Fill});
-            report.ShowDialog(this);
-        }
-    }
+    void Report(string msg){ShowReport(msg,false);}
     void Inspect(){
         var r=FormData(sharing?"inspect":"client");
         if(!sharing&&Current!=null&&r.folder.Length==0){r.folder=Current.path;r.user="";}
         if(sharing&&Current!=null&&folder.Text.Length==0){r.name=Current.key;r.folder=Current.path;}
-        Run(()=>sharing?Bridge.Ask(r):Engine.Diagnose(r),Report);
+        Run(()=>sharing?Bridge.Ask(r):Engine.Diagnose(r),m=>ShowReport("当前网络  "+Profile.Label()+"\r\n"+m,true));
     }
     void Details(){
         var r=Current;Run(()=>Bridge.Ask(new Request{op="details",name=r.key}),Report);
@@ -395,7 +408,10 @@ partial class Window:Form{
             if(args.Length==3&&args[0]=="/task"){Bridge.Worker(args[1],int.Parse(args[2]));return;}
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             Application.ThreadException+=(s,e)=>MessageBox.Show(e.Exception.Message,"操作未完成");
-            Application.Run(new Window());
-        }catch(Exception e){MessageBox.Show(e.Message,"网络盘助手 1.0.2");}
+            var main=new Window();
+            if(args.Length==2&&args[0]=="/ready"&&System.Text.RegularExpressions.Regex.IsMatch(args[1],@"^Local\\FolderShare-[a-f0-9]{32}$"))
+                main.Shown+=(a,b)=>{try{using(var signal=System.Threading.EventWaitHandle.OpenExisting(args[1]))signal.Set();}catch{}};
+            Application.Run(main);
+        }catch(Exception e){MessageBox.Show(e.Message,"网络盘助手 1.0.3");}
     }
 }

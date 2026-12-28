@@ -1,4 +1,4 @@
-﻿PASS Windows GUI subsystem
+PASS Windows GUI subsystem
 PASS no PowerShell runtime
 PASS roundtrip
 PASS roundtrip
@@ -67,3 +67,16 @@ PASS unavailable desktop not accepted
 PASS shell startup pending
 PASS full logon identifier compared
 PASS no blanket admin block
+PASS assembly ID
+PASS product ID
+PASS embedded branding
+PASS password code unicode roundtrip
+PASS alternate address
+PASS legacy code no password
+PASS opt-out keeps password empty
+PASS external alternate rejected
+PASS malformed payload
+PASS length cap
+PASS no null in password
+PASS separate update feed
+PASS domain guard present

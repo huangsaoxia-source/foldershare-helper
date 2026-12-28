@@ -10,7 +10,7 @@ using System.Security.Principal;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-public class Ticket {
+public partial class Ticket {
     public string Host,Share,User;
     public string Path {get{return @"\\"+Host+@"\"+Share;}}
     public static void CheckName(string s){
@@ -32,11 +32,12 @@ public class Ticket {
         s=s.Trim();
         if(s.StartsWith(@"\\"))return FromPath(s,"");
         try{
+            if(s.Length<=4096&&s.StartsWith("FS1-"))return Decode(s);
             if(s.Length>1024||!(s.StartsWith("ND5-")||s.StartsWith("ND6-")))throw new Exception();
             var a=new UTF8Encoding(false,true).GetString(Convert.FromBase64String(s.Substring(4))).Split('|');
             if(a.Length!=3||a[0].Contains(@"\")||a[1].Contains(@"\"))throw new Exception();
             return FromPath(@"\\"+a[0]+@"\"+a[1],a[2]);
-        }catch{throw new Exception("请复制完整的 6.0、5.0 分享码或网络路径。");}
+        }catch{throw new Exception("请复制完整的分享码或网络路径。");}
     }
     public static string Free(IEnumerable<string> used){
         return Enumerable.Range(68,23).Reverse().Select(i=>((char)i)+":").FirstOrDefault(x=>!used.Contains(x,StringComparer.OrdinalIgnoreCase));
@@ -136,6 +137,7 @@ public static partial class Engine {
                     Grant(path,sid,r.write,out before,out after);acl=true;
                     if(!CanAccess(path,identity,r.write))throw new Exception("账号仍无所需权限。请检查拒绝规则或上级目录权限。");
                 }
+                Profile.Ensure(r,undo);
                 if(r.allow){Firewall(id,true);fw=true;}
                 if(r.discovery||r.print)EnableNetwork(r,undo);
                 using(var k=Registry.LocalMachine.CreateSubKey(Root+@"\"+t.Share)){

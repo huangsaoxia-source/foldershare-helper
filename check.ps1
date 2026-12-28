@@ -84,3 +84,21 @@ Assert-Ok ((Test-SessionMatch 0 0) -ne '') 'unavailable desktop not accepted'
 Assert-Ok ((Test-SessionMatch 77 0) -ne '') 'shell startup pending'
 Assert-Ok ((Test-SessionMatch 4294967300 4) -ne '') 'full logon identifier compared'
 Assert-Ok ((Get-Content -Raw Window.cs) -notmatch 'if\(Bridge.Admin\(\)\)throw') 'no blanket admin block'
+
+Assert-Ok ($asm.GetName().Version.ToString(3) -eq '1.0.3') 'assembly ID'
+Assert-Ok ([Diagnostics.FileVersionInfo]::GetVersionInfo($f).ProductVersion -eq '1.0.3') 'product ID'
+Assert-Ok ($asm.GetManifestResourceNames() -contains 'FolderShare.png') 'embedded branding'
+$t=[Ticket]::FromPath('\\Test-pc\文件','Tester')
+$demo='x|&中文 !'
+$data=$t.Bundle($demo,'192.168.30.6')
+$round=[Ticket]::Parse($data)
+Assert-Ok ($round.Secret -ceq $demo -and $round.Path -ceq $t.Path -and $round.User -ceq $t.User) 'password code unicode roundtrip'
+Assert-Ok ($round.Alternate -ceq '192.168.30.6') 'alternate address'
+Assert-Ok ([Ticket]::Parse($t.Encode()).Secret -ceq '') 'legacy code no password'
+Assert-Ok ([Ticket]::Parse($t.Bundle('','10.2.3.5')).Secret -ceq '') 'opt-out keeps password empty'
+Assert-Ok (Rejected {[Ticket]::Parse($t.Bundle('test','8.8.8.8'))}) 'external alternate rejected'
+Assert-Ok (Rejected {[Ticket]::Parse('FS1-!!!')}) 'malformed payload'
+Assert-Ok (Rejected {[Ticket]::Parse($t.Bundle(('a'*257),''))}) 'length cap'
+Assert-Ok (Rejected {[Ticket]::Parse($t.Bundle("abc`0xyz",''))}) 'no null in password'
+Assert-Ok ((Get-Content -Raw Update.cs) -match 'stable.txt') 'separate update feed'
+Assert-Ok ((Get-Content -Raw Profiles.cs) -match 'p.category==2') 'domain guard present'

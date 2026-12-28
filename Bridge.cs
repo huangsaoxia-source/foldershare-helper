@@ -14,15 +14,16 @@ using Microsoft.Win32;
 
 public class Request {
     public string op="",folder="",name="",user="",password="";
+    public string profile="",next=""; public bool trust; public int category;
     public bool create,write,sync,allow,discovery,print;
     public void Send(BinaryWriter w){
         w.Write(op);w.Write(folder);w.Write(name);w.Write(user);w.Write(password);
         foreach(var b in new[]{create,write,sync,allow,discovery,print})w.Write(b);
-        w.Flush();
+        w.Write(profile);w.Write(next);w.Write(trust);w.Write(category);w.Flush();
     }
     public static Request Read(BinaryReader b){
         return new Request{op=b.ReadString(),folder=b.ReadString(),name=b.ReadString(),user=b.ReadString(),password=b.ReadString(),
-            create=b.ReadBoolean(),write=b.ReadBoolean(),sync=b.ReadBoolean(),allow=b.ReadBoolean(),discovery=b.ReadBoolean(),print=b.ReadBoolean()};
+            create=b.ReadBoolean(),write=b.ReadBoolean(),sync=b.ReadBoolean(),allow=b.ReadBoolean(),discovery=b.ReadBoolean(),print=b.ReadBoolean(),profile=b.ReadString(),next=b.ReadString(),trust=b.ReadBoolean(),category=b.ReadInt32()};
     }
 }
 static class Bridge {
@@ -52,7 +53,7 @@ static class Bridge {
         }finally{CloseHandle(token);}
     }
     public static string DesktopProblem(long app,long desktop){
-        if(app==0||desktop==0)return "暂时无法确认桌面账号。请先打开「此电脑」，稍后重试。若仍失败，请点「检测环境」。";
+        if(app==0||desktop==0)return "暂时无法确认桌面账号。请先打开「此电脑」，稍后重试。若仍失败，请点「网络诊断」。";
         if(app!=desktop)return "程序与「此电脑」的登录环境不同。请关闭程序，右键 EXE → 属性 → 兼容性，取消「以管理员身份运行此程序」，再从文件夹启动。";
         return "";
     }
@@ -83,7 +84,10 @@ static class Bridge {
             case "publish":return Engine.Publish(r);
             case "stop":Engine.Stop(r.name);return "已停止此共享。账号、文件和其他共享保留。";
             case "details":return Engine.Details(r.name);
-            case "discover":return Engine.RepairDiscovery();
+            case "private":case "discover":return Profile.Apply(r);
+            case "verifyCode":Engine.ConfirmCode(r.name,r.user,r.password);return "已核验";
+            case "edit":return Engine.Edit(r);
+            case "files":return Engine.OpenUsers(r.name);
             case "inspect":return Engine.Diagnose(r);
             default:throw new Exception("未知操作");
         }

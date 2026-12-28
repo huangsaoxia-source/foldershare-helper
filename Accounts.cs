@@ -51,7 +51,7 @@ public static partial class Engine{
         if(p!=IntPtr.Zero)NetApiBufferFree(p);
         AccountDecision(rc,r.create);
         if(r.create){
-            var u=new UserInfo{name=user,password=r.password,priv=1,flags=0x201,comment="网络盘助手 6.0"};
+            var u=new UserInfo{name=user,password=r.password,priv=1,flags=0x201,comment="网络盘助手"};
             int error;Check(NetUserAdd(null,1,ref u,out error));made=true;
             sid=Sid(user);Login.DenyDesktop(sid,true);
         }

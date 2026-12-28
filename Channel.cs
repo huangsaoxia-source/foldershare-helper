@@ -79,7 +79,7 @@ public class ReleaseInfo{
     public Version Version;public string Notes,Date,Hash,Source;
     public string Filename{get{return "FolderShare-"+Version+".zip";}}
     public static string Sign(RSACryptoServiceProvider key,string version,string notes,byte[] zip){
-        var body=Encoding.UTF8.GetBytes("FolderShare-v1\n"+version+"\n"+DateTime.UtcNow.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"\n"+Channel.Hash(zip)+"\n"+notes.Trim());
+        var body=Encoding.UTF8.GetBytes("FolderShare-v2\n"+version+"\n"+DateTime.UtcNow.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"\n"+Channel.Hash(zip)+"\n"+notes.Trim());
         return Convert.ToBase64String(body)+"."+Convert.ToBase64String(key.SignData(body,"SHA256"));
     }
     public static ReleaseInfo Verify(string content,string publicKey,string source){
@@ -91,7 +91,7 @@ public class ReleaseInfo{
             if(!key.PublicOnly||key.KeySize<2048||!key.VerifyData(body,"SHA256",Convert.FromBase64String(pair[1])))throw new Exception("发布签名无效，已拒绝更新。");
         }
         var a=Encoding.UTF8.GetString(body).Split(new[]{'\n'},5);
-        if(a.Length!=5||a[0]!="FolderShare-v1"||!Regex.IsMatch(a[1],@"\A[0-9]+\.[0-9]+\.[0-9]+\z")||!Regex.IsMatch(a[3],"^[a-f0-9]{64}$")||String.IsNullOrWhiteSpace(a[4]))throw new Exception("发布信息不完整。");
+        if(a.Length!=5||a[0]!="FolderShare-v2"||!Regex.IsMatch(a[1],@"\A[0-9]+\.[0-9]+\.[0-9]+\z")||!Regex.IsMatch(a[3],"^[a-f0-9]{64}$")||String.IsNullOrWhiteSpace(a[4]))throw new Exception("发布信息不完整。");
         DateTime.ParseExact(a[2],"yyyy-MM-dd",CultureInfo.InvariantCulture);
         return new ReleaseInfo{Version=new Version(a[1]),Notes=a[4],Date=a[2],Hash=a[3],Source=source};
     }

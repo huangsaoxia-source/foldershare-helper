@@ -1,0 +1,1 @@
+在测试机上先用 build.cmd 编译，PowerShell 7 运行 check.ps1。UpdateTests.cs 与 Channel.cs 一同编译（引用 Windows.Forms、IO.Compression），传入正式程序和用 MockVersion.cs 编译的模拟程序。UiCheck.cs 单独编译，传入正式程序路径。界面截图含测试数据，请在干净测试账号中运行，勿上传真实用户信息。

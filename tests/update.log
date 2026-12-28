@@ -1,4 +1,4 @@
-﻿PASS CNB path
+PASS CNB path
 PASS GitHub path
 PASS reject untrusted repository
 PASS reject traversal

@@ -120,13 +120,34 @@ public static partial class Engine{
     static extern void SHChangeNotify(int evt,uint flags,string path,IntPtr other);
     public static bool CredentialsFailed(int code){return code==5||code==86||code==1326||code==1219||code==1909||code==1330||code==1331||code==1327;}
     public static void LoginRetry(){
+        bool first;
+        using(var guard=new System.Threading.Mutex(true,@"Local\FolderShare-Retry-"+Channel.Current,out first)){
+            if(!first)return;
+            using(var changed=new System.Threading.AutoResetEvent(false)){
+                NetworkAddressChangedEventHandler signal=(a,b)=>{try{changed.Set();}catch(ObjectDisposedException){}};
+                NetworkChange.NetworkAddressChanged+=signal;
+                try{
+                    while(RetryEnabled()){
+                        RetryRound();
+                        for(int i=0;i<60;i++){
+                            if(!RetryEnabled()||System.Reflection.AssemblyName.GetAssemblyName(System.Windows.Forms.Application.ExecutablePath).Version.ToString(3)!=Channel.Current)return;
+                            if(changed.WaitOne(5000))break;
+                        }
+                    }
+                }finally{NetworkChange.NetworkAddressChanged-=signal;}
+            }
+        }
+    }
+    static readonly HashSet<string> denied=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    static void RetryRound(){
         var completed=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(int delay in new[]{5,10,20,30,45,60}){
             System.Threading.Thread.Sleep(delay*1000);
             if(!RetryEnabled())return;
             if(!NetworkInterface.GetIsNetworkAvailable())continue;
+            try{var prof=Profile.All();if(prof.Count==0||prof.Any(p=>p.category==0))continue;}catch{continue;}
             try{
-                var pending=Drives().Where(x=>RetryCandidate(x)&&!completed.Contains(x.key)).ToArray();
+                var pending=Drives().Where(x=>RetryCandidate(x)&&!completed.Contains(x.key)&&!denied.Contains(x.path)).ToArray();
                 if(pending.Length==0)return;
                 foreach(var row in pending)try{
                     var t=Ticket.FromPath(row.path,"");
@@ -140,11 +161,11 @@ public static partial class Engine{
                         SHChangeNotify(0x2000,5,row.key+"\\",IntPtr.Zero);
                     }catch(Exception ex){
                         int code=ex.HResult&65535;
-                        if(ex is UnauthorizedAccessException||CredentialsFailed(code)){completed.Add(row.key);continue;}
+                        if(ex is UnauthorizedAccessException||CredentialsFailed(code)){denied.Add(row.path);completed.Add(row.key);continue;}
                         if((code==3||code==53||code==67||code==1201||code==2250)&&RetryEnabled()&&
                             Drives().Any(x=>RetryCandidate(x)&&x.key==row.key&&x.path==row.path)){
                             int result=DiskNative.Map(row.key,row.path,null,null,0);
-                            if(CredentialsFailed(result))completed.Add(row.key);
+                            if(CredentialsFailed(result)){denied.Add(row.path);completed.Add(row.key);}
                             if(result==0&&Accessible(row.key)){
                                 completed.Add(row.key);
                                 SHChangeNotify(0x2000,5,row.key+"\\",IntPtr.Zero);
@@ -177,7 +198,12 @@ public static partial class Engine{
         var undo=new Stack<Action>();
         try{
             EnableNetwork(new Request{discovery=true},undo);
-            return "本机发现设置已开启。请在另一台电脑也检查网络发现，稍后在「网络」按 F5。";
+            dynamic policy=Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2"));
+            bool found=false;
+            foreach(dynamic rule in policy.Rules)if((string)rule.Grouping=="@FirewallAPI.dll,-32752"&&(int)rule.Profiles==2&&(int)rule.Action==1&&(bool)rule.Enabled&&(int)rule.Direction==1)found=true;
+            if(!found||Service("fdPHost")!="运行中"||Service("FDResPub")!="运行中")
+                throw new Exception("发现规则或服务未生效，请检查组织策略。");
+            return "发现服务和专用网络规则已核验。请在另一台电脑的「网络」按 F5。";
         }catch(Exception e){
             bool left=false;while(undo.Count!=0)try{undo.Pop()();}catch{left=true;}
             throw new Exception(e.Message+(left?" 部分设置未能恢复，请检查系统设置。":""));
@@ -250,7 +276,7 @@ public static partial class Engine{
             using(var s=new ServiceController(service)){
                 if(s.StartType!=ServiceStartMode.Automatic){
                     uint old=(uint)s.StartType;
-                    if(old==4)throw new Exception(service+" 已被禁用，请先请管理员确认策略。");
+                    if(old==4)throw new Exception(service+" 已被禁用，请管理员确认策略。");
                     ChangeStart(s,2);
                     string savedName=service;
                     undo.Push(()=>{using(var oldService=new ServiceController(savedName))ChangeStart(oldService,old);});
@@ -275,6 +301,9 @@ public static partial class Engine{
                 if(!(bool)rule.Enabled||(int)rule.Direction!=1||(int)rule.Protocol!=6||((int)rule.Profiles&prof)==0)continue;
                 if(((string)rule.LocalPorts??"").Split(',').Contains("445")&&(int)rule.Action==1)count++;
             }
+            int discoveryRules=0;
+            foreach(dynamic rule in policy.Rules)if((string)rule.Grouping=="@FirewallAPI.dll,-32752"&&(int)rule.Direction==1&&(int)rule.Action==1&&(bool)rule.Enabled&&((int)rule.Profiles&prof)!=0)discoveryRules++;
+            lines.Add("网络发现  已启用 "+discoveryRules+" 条当前网络的发现入站规则。");
             lines.Add("防火墙  当前网络配置中有 "+count+" 条明确允许 TCP 445 的入站规则。仍需从对方电脑验证。");
         }catch{lines.Add("防火墙  未能读取规则，请查看 Windows 安全中心。");}
         if(r.op=="client"){

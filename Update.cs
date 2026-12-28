@@ -35,12 +35,12 @@ static class Updater{
         var errors=new List<string>();ReleaseInfo previous=null;
         foreach(var src in channel.Sources()){
             try{
-                var info=ReleaseInfo.Verify(Encoding.UTF8.GetString(fetch(src+"latest.txt?t="+DateTime.UtcNow.Ticks,65536)),channel.Key,src);
+                var info=ReleaseInfo.Verify(Encoding.UTF8.GetString(fetch(src+"stable.txt?t="+DateTime.UtcNow.Ticks,65536)),channel.Key,src);
                 if(info.Version<new Version(Channel.Current)){if(previous==null||info.Version>previous.Version)previous=info;continue;}
                 return info;
             }catch(Exception ex){errors.Add((src.Contains("cnb.cool/")?"CNB":"GitHub")+"  "+ex.Message);}
         }
-        if(previous!=null)return previous;
+        if(previous!=null)throw new Exception("更新源内容较旧，已保留当前版本。");
         throw new Exception("无法验证发布信息。"+String.Join("  ",errors));
     }
     public static byte[][] Download(Channel c,ReleaseInfo v){return FetchPackage(c,v,Get);}
@@ -85,10 +85,6 @@ static class Updater{
 partial class Window{
     Button updateButton;bool checking;ReleaseInfo pending;Channel channel;
     static string DisplayRelease(ReleaseInfo r){
-        const string prefix="网络盘助手 ";
-        var first=r.Notes.Split('\n')[0].Trim();
-        if(first.StartsWith(prefix)&&first.Length<=26)return first.Substring(prefix.Length);
-        if(r.Version.Major==6&&r.Version.Minor==1&&r.Version.Build>=2)return r.Version.Build==2?"1.0":"1.0."+(r.Version.Build-2);
         return r.Version.ToString();
     }
     void Offer(){
@@ -96,7 +92,7 @@ partial class Window{
         var release=pending;pending=null;
         using(var d=new Form{Text="网络盘助手  ·  发现新版本",Font=Font,ClientSize=new Size(515,427),BackColor=Color.White,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
             var title=new Label{Text="可更新至 "+DisplayRelease(release),Font=new Font(Font.FontFamily,16,FontStyle.Bold),ForeColor=Teal,AutoSize=true,Location=new Point(21,18)};
-            var summary=new Label{Text="当前 1.0.2"+"    ·    "+release.Date+" 发布    ·    "+(release.Source.Contains("cnb.cool/")?"CNB":"GitHub")+"    ·    签名已验证",ForeColor=Ink};
+            var summary=new Label{Text="当前 1.0.3"+"    ·    "+release.Date+" 发布    ·    "+(release.Source.Contains("cnb.cool/")?"CNB":"GitHub")+"    ·    签名已验证",ForeColor=Ink};
             summary.SetBounds(23,60,474,30);
             var notes=new TextBox{ReadOnly=true,Multiline=true,BackColor=Color.FromArgb(243,247,248),Text=release.Notes.Replace("\r\n","\n").Replace("\n","\r\n"),ScrollBars=ScrollBars.Vertical};
             notes.SetBounds(24,96,467,191);
@@ -119,7 +115,17 @@ partial class Window{
             var files=await Task.Run(()=>Updater.Download(channel,release));
             Note("正在备份并安装，完成后自动重启…");
             Updater.Replace(Application.ExecutablePath,files,release.Version,p=>{
-                if(Process.Start(new ProcessStartInfo(p){UseShellExecute=false,WorkingDirectory=Application.StartupPath})==null)throw new Exception("无法启动新版。");
+                string key="Local"+@"\FolderShare-"+Guid.NewGuid().ToString("N");
+                using(var ready=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.ManualReset,key))
+                using(var child=Process.Start(new ProcessStartInfo(p,"/ready "+key){UseShellExecute=false,WorkingDirectory=Application.StartupPath})){
+                    if(child==null)throw new Exception("无法启动新版。");
+                    for(int i=0;i<150;i++){
+                        if(ready.WaitOne(100))return;
+                        if(child.HasExited)throw new Exception("新版在打开窗口前退出。");
+                    }
+                    if(!child.HasExited){child.Kill();child.WaitForExit(3000);}
+                    throw new Exception("新版未能及时打开。");
+                }
             });
             busy=false;Close();
         }catch(Exception ex){Note(ex.Message,true);MessageBox.Show(this,ex.Message,"更新未完成");}

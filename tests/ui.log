@@ -1,17 +1,20 @@
-﻿Gtk not found (missing LD_LIBRARY_PATH to libgtk-x11-2.0.so.0?), using built-in colorscheme
+Gtk not found (missing LD_LIBRARY_PATH to libgtk-x11-2.0.so.0?), using built-in colorscheme
 PASS default tab
 PASS login options independent
 PASS password masked
 PASS update feedback isolated
 PASS version message fixed in footer
 PASS footer action
-PASS version 1.0.2
+PASS version 1.0.3
 PASS repair available for existing drives
+PASS diagnostics visible
 PASS one window
 PASS account waits for folder
 PASS account enabled after folder
 PASS no create or save by default
 PASS discovery available on host
+PASS password sharing opt-in
+PASS no edit without owned selection
 PASS clear password on account change
 PASS sharing password masked
 PASS network modifications opt-in
