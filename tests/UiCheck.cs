@@ -31,7 +31,7 @@ class UiCheck{
   Check(Get<Label>("status").Text=="已映射","update feedback isolated");
   Check(Get<Label>("updateStatus").Parent==Get<Panel>("footer"),"version message fixed in footer");
   Check(Get<Button>("updateButton").Parent==Get<Panel>("footer"),"footer action");
-  Check(f.Text=="网络盘助手 1.0.4","version 1.0.4");
+  Check(f.Text=="网络盘助手 1.0.6","version 1.0.6");
   f.GetType().GetMethod("ClearNote",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(f,null);
   Get<Label>("empty").Visible=false;
   Get<Label>("section").Text="我的网络盘   ·   1 项";
@@ -53,10 +53,32 @@ class UiCheck{
   typ.GetField("own").SetValue(own,true);typ.GetField("state").SetValue(own,"已发布");
   var row=new ListViewItem(new[]{"设计素材",@"D:\设计素材","只读","本工具","已发布"}){Tag=own};
   list.Items.Add(row);
-  var external=Activator.CreateInstance(typ);typ.GetField("state").SetValue(external,"已发布");
+  var external=Activator.CreateInstance(typ);typ.GetField("key").SetValue(external,"公共资料");typ.GetField("path").SetValue(external,@"D:\公共资料");typ.GetField("state").SetValue(external,"已发布");
   var ext=new ListViewItem(new[]{"公共资料",@"D:\公共资料","查看详情","原有 · 保护","已发布"}){Tag=external};
   list.Items.Add(ext);ext.Selected=true;Wait();
-  Check(!Get<Button>("drop").Enabled&&!Get<Button>("edit").Enabled&&!Get<CheckBox>("withSecret").Enabled,"external protected");
+  Check(!Get<Button>("drop").Enabled&&!Get<Button>("edit").Enabled&&Get<CheckBox>("withSecret").Enabled,"external protected with code enabled");
+  Get<CheckBox>("withSecret").Checked=true;
+  Check(Get<Button>("copy").Text=="输入账号并复制","original share copy path");
+  bool checkedDialog=false;
+  var inspect=new System.Windows.Forms.Timer{Interval=300};
+  inspect.Tick+=(s,e)=>{
+    inspect.Stop();var dlg=Application.OpenForms[Application.OpenForms.Count-1];
+    if(dlg==f)return;
+    var fields=new System.Collections.Generic.List<TextBox>();Button ok=null;CheckBox allow=null;
+    foreach(Control c in dlg.Controls){
+      if(c is TextBox&&!((TextBox)c).ReadOnly)fields.Add((TextBox)c);
+      if(c.Text=="验证并复制")ok=(Button)c;
+      if(c is CheckBox)allow=(CheckBox)c;
+    }
+    Check(fields.Count==2&&fields[0].Text==""&&fields[1].Text==""&&fields[1].UseSystemPasswordChar,"empty isolated masked credentials");
+    fields[0].Text="test-user";fields[1].Text="test-placeholder";
+    Check(!ok.Enabled,"consent required");allow.Checked=true;Check(ok.Enabled,"manual validation enabled");
+    fields[0].Text="test2";Check(fields[1].Text==""&&!ok.Enabled&&!allow.Checked,"clear password on account edit");
+    checkedDialog=true;dlg.Close();
+  };
+  inspect.Start();Click("copy");Check(checkedDialog&&ext.Selected,"cancel returns to selection");
+  Get<CheckBox>("withSecret").Checked=false;
+
   row.Selected=true;Wait();
   Check(Get<Button>("more").Enabled&&Get<Button>("copy").Enabled,"selected copy and menu");
   Snap("welcome");
@@ -64,6 +86,25 @@ class UiCheck{
   Check(menu.Visible&&menu.Items[5].Available,"managed menu includes stop");
   menu.Close();ext.Selected=true;Wait();Click("more");
   Check(!menu.Items[5].Available&&!menu.Items[4].Available&&menu.Items[0].Available,"external menu read only");
+  Check(menu.Items[6].Available&&!menu.Items[7].Available,"register available on protected share");
+  menu.Close();
+  var prompt=new System.Windows.Forms.Timer{Interval=250};bool seen=false;
+  prompt.Tick+=(sender,evt)=>{
+    prompt.Stop();var dlg=Application.OpenForms[Application.OpenForms.Count-1];
+    if(dlg==f)return;
+    Check(dlg.Text=="接管已有共享","separate register dialog");
+    int boxes=0;
+    foreach(Control c in dlg.Controls){
+      if(c is CheckBox&&c.Visible){boxes++;Check(!((CheckBox)c).Checked,"registration opt in");}
+      if(c.Text=="验证并接管")Check(!c.Enabled,"register requires confirmation");
+    }
+    Check(boxes==2,"consent separate from remember");seen=true;dlg.Close();
+  };
+  prompt.Start();menu.Items[6].PerformClick();Wait();
+  Check(seen&&ext.Selected&&!Get<Button>("forget").Enabled,"cancel registration keeps protection");
+  typ.GetField("registered").SetValue(external,true);
+  row.Selected=true;Wait();ext.Selected=true;Wait();Click("more");
+  Check(menu.Items[7].Available&&!menu.Items[6].Available&&!menu.Items[4].Available&&!menu.Items[5].Available,"registered share cannot edit or stop");
   menu.Close();row.Selected=true;Wait();
   Click("settings");Check(Get<Panel>("advanced").Visible&&Get<Button>("autoRetry").Visible&&Get<Button>("fixNetwork").Visible,"settings navigation");
   Click("back");Check(row.Selected&&Get<Panel>("start").Visible,"selection retained after settings");
@@ -105,7 +146,7 @@ class UiCheck{
   Check(!Get<Button>("drop").Enabled,"no destructive action without selection");
   var info=a.GetType("ReleaseInfo");
   object r=Activator.CreateInstance(info);
-  info.GetField("Version").SetValue(r,new Version("1.0.5"));
+  info.GetField("Version").SetValue(r,new Version("1.0.7"));
   info.GetField("Source").SetValue(r,"https://cnb.cool/");
   info.GetField("Notes").SetValue(r,"演示更新说明（仅作界面示例）\r\n\r\n• 改进文件夹选择体验\r\n• 优化连接提示\r\n• 保留原有共享与映射");
   info.GetField("Date").SetValue(r,"2026-12-28");

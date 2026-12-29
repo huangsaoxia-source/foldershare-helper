@@ -1,0 +1,7 @@
+PASS registered but protected
+PASS no password default
+PASS no overwrite
+PASS opt in roundtrip
+PASS path isolation
+PASS share isolation
+PASS remove only registration

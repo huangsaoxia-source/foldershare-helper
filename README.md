@@ -4,15 +4,23 @@
 
 Windows 10 / 11 局域网文件夹共享与网络驱动器映射工具。分享方选择文件夹，使用方粘贴分享码，不用手输电脑名或 IP。支持 Windows SMB、登录重连、网络发现修复和只读共享。
 
-## 下载 1.0.4
+## 下载 1.0.6
 
-**[从 CNB 下载 Windows 版](https://cnb.cool/huangshaoxia/foldershare-helper/-/git/raw/main/updates/FolderShare-1.0.4.zip)**　·　**[从 GitHub 下载 Windows 版](https://raw.githubusercontent.com/huangsaoxia-source/foldershare-helper/main/updates/FolderShare-1.0.4.zip)**
+**[从 CNB 下载 Windows 版](https://cnb.cool/huangshaoxia/foldershare-helper/-/git/raw/main/updates/FolderShare-1.0.6.zip)**　·　**[从 GitHub 下载 Windows 版](https://raw.githubusercontent.com/huangsaoxia-source/foldershare-helper/main/updates/FolderShare-1.0.6.zip)**
 
-文件名 `FolderShare-1.0.4.zip`，解压后双击 **网络盘助手.exe**。源码下载按钮只供开发者使用。请保留同目录的使用教程和 update.ini。
+文件名 `FolderShare-1.0.6.zip`，解压后双击 **网络盘助手.exe**。源码下载按钮只供开发者使用。请保留同目录的使用教程和 update.ini。
 
-**从 1.0.3 升级**　打开软件，点右下角「检查更新」，选择「立即更新」。新版已将网络发现和重连入口集中到「设置」。
+**从 1.0.3 或 1.0.4 升级**　打开软件，点右下角「检查更新」，选择「立即更新」。新版已将网络发现和重连入口集中到「设置」。
 
 **从 1.0.2 及更早版本迁移**　旧客户端可能提示已是最新版。请先关闭程序并备份原目录，再将三个新文件解压覆盖到原位置。只需手动迁移这一次，之后直接点窗口底部「检查更新」。
+
+## 接管已有共享
+
+选中「原有 · 保护」的共享，点「更多操作」→「接管已有共享」，输入已有权限的本机非管理员专用账号和原密码，确认后点「验证并接管」。按提示完成 Windows 授权。只在当前用户的助手里登记，不重建共享、不改权限或密码、不主动断开连接。记住密码默认关闭，勾选后使用当前 Windows 用户加密保存。勾选「分享码包含密码」再复制时会重新核验。若密码已变化，可用「更多操作」→「取消接管」清除登记后重新接管。取消接管不会撤销已发出的密码。核验失败请先核对账号，不要反复尝试。
+
+## 原有共享也可以发码
+
+选中「原有 · 保护」的共享，勾选「分享码包含密码」，点「输入账号并复制」。仅限本机已有权限的非管理员专用账号，分享码可还原密码。确认访问范围后再私发。不会改动原授权。
 
 ## 三步使用
 
@@ -33,7 +41,7 @@ Windows 10 / 11 局域网文件夹共享与网络驱动器映射工具。分享�
 
 ## 校验与开发
 
-SHA-256　`cae3b9e7d3093c2141bd27f8214deec9d8e0a4a413d40cc4c65c4842766c821d`
+SHA-256　`d3d1159423cc170930dac552742293f302b15a017b7c78edf36f36171034215f`
 
 Windows 上使用 .NET Framework 4.8，运行 build.cmd 生成本地程序。使用教程在压缩包内可离线打开。当前更新清单位于 updates/stable.txt，由原发布者签名。旧清单保留给历史客户端。注册表和旧分享码中的历史标识保留兼容，与产品版本无关。
 

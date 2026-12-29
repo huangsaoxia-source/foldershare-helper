@@ -165,7 +165,7 @@ partial class Window:Form{
         updateStatus.Text=text;tips.SetToolTip(updateStatus,detail??text);
     }
     public Window(){
-        try{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);}catch{} Text="网络盘助手 1.0.4";Font=new Font("Microsoft YaHei UI",10);ForeColor=Ink;BackColor=Color.FromArgb(240,244,247);
+        try{Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);}catch{} Text="网络盘助手 1.0.6";Font=new Font("Microsoft YaHei UI",10);ForeColor=Ink;BackColor=Color.FromArgb(240,244,247);
         StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.None;
         ClientSize=new Size(822,688);MinimumSize=new Size(660,495);
         area=new Panel{Dock=DockStyle.Fill,AutoScroll=true};Controls.Add(area);
@@ -180,7 +180,7 @@ partial class Window:Form{
         indicator=Put(new Panel{BackColor=Teal},tabUse.Left+15,62,90,4);
         indicator.Anchor=AnchorStyles.Top|AnchorStyles.Right;
         target=footer;
-        L("v1.0.4",22,9,58,30,true).ForeColor=Teal;
+        L("v1.0.6",22,9,58,30,true).ForeColor=Teal;
         updateStatus=L("就绪",82,9,footer.Width-490,30);
         updateStatus.Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;
         settings=B("设置",footer.Width-392,6,78,()=>Settings(!expanded));
@@ -375,9 +375,11 @@ partial class Window:Form{
         MenuEntry("修改共享",edit,Manage);
         MenuEntry("停止共享…",drop,Remove);
         actions.Items[actions.Items.Count-1].ForeColor=Color.Firebrick;
+        MenuEntry("接管已有共享…",adopt,()=>Register(false));
+        MenuEntry("取消接管…",forget,()=>Register(true));
         rows.KeyDown+=(a,e)=>{if(sharing&&e.KeyCode==Keys.Apps&&more.Enabled)ShowMore();};
         DrawList();
-        Disposed+=(a,e)=>{actions.Dispose();foreach(var b in new[]{details,edit,visitors,unc,how})b.Dispose();};
+        Disposed+=(a,e)=>{actions.Dispose();foreach(var b in new[]{details,edit,visitors,unc,how,adopt,forget})b.Dispose();};
     }
     void Relayout(){
         area.AutoScrollPosition=Point.Empty;
@@ -408,13 +410,15 @@ partial class Window:Form{
     }
     void Buttons(){
         var r=Current;bool live=r!=null&&r.state!="未发布";
+        adopt.Enabled=sharing&&live&&!r.own&&!r.registered;
+        forget.Enabled=sharing&&live&&!r.own&&r.registered;
         open.Enabled=live;drop.Enabled=r!=null&&r.own;
         edit.Enabled=sharing&&live&&r.own;visitors.Enabled=sharing&&live;details.Enabled=sharing&&live;retry.Enabled=!sharing&&r!=null;
         more.Enabled=copy.Enabled=unc.Enabled=how.Enabled=sharing&&live;
-        actionHint.Text=r==null?"选中一行后可操作":!r.own?"原有项目受保护，不能修改或移除":sharing?"已选中「"+r.key+"」":"已选中 "+r.key;
-        withSecret.Enabled=sharing&&live&&r.own;
+        actionHint.Text=r==null?"选中一行后可操作":!r.own?(sharing?(r.registered?"已接管 · 仅分享，不能修改或停止":"更多操作 → 接管已有共享"):"原有映射受保护"):sharing?"已选中「"+r.key+"」":"已选中 "+r.key;
+        withSecret.Enabled=sharing&&live;
         copy.BackColor=copy.Enabled?Teal:Color.FromArgb(232,239,241);
-        if(sharing)copy.Text=withSecret.Enabled&&withSecret.Checked?"复制分享码和密码":"复制分享码";
+        if(sharing)copy.Text=withSecret.Enabled&&withSecret.Checked?(r.own||r.registered?"复制分享码和密码":"输入账号并复制"):"复制分享码";
     }
     void ClearNote(){
         status.Text="";status.Visible=false;LayoutShell();
@@ -440,6 +444,7 @@ partial class Window:Form{
             }
             var items=sharing?Engine.Local():Engine.Drives();
             foreach(var r in items){
+                if(sharing)Registration.Attach(r);
                 var row=new ListViewItem(r.Cells(sharing)){Tag=r,ToolTipText=r.path};
                 rows.Items.Add(row);if(!sharing)VerifyRow(row,r);if(r.key==select){row.Selected=true;row.EnsureVisible();}
             }
@@ -555,6 +560,6 @@ partial class Window:Form{
             if(args.Length==2&&args[0]=="/ready"&&System.Text.RegularExpressions.Regex.IsMatch(args[1],@"^Local\\FolderShare-[a-f0-9]{32}$"))
                 main.Shown+=(a,b)=>{try{using(var signal=System.Threading.EventWaitHandle.OpenExisting(args[1]))signal.Set();}catch{}};
             Application.Run(main);
-        }catch(Exception e){MessageBox.Show(e.Message,"网络盘助手 1.0.4");}
+        }catch(Exception e){MessageBox.Show(e.Message,"网络盘助手 1.0.6");}
     }
 }

@@ -1,3 +1,4 @@
+Could not set X locale modifiers
 Gtk not found (missing LD_LIBRARY_PATH to libgtk-x11-2.0.so.0?), using built-in colorscheme
 PASS default tab
 PASS login options independent
@@ -5,16 +6,30 @@ PASS password masked
 PASS update feedback isolated
 PASS version message fixed in footer
 PASS footer action
-PASS version 1.0.4
+PASS version 1.0.6
 PASS settings fixed in footer
 PASS diagnostics visible
 PASS one window
 PASS account waits for folder
 PASS select folder first
-PASS external protected
+PASS external protected with code enabled
+PASS original share copy path
+PASS empty isolated masked credentials
+PASS consent required
+PASS manual validation enabled
+PASS clear password on account edit
+PASS cancel returns to selection
 PASS selected copy and menu
 PASS managed menu includes stop
 PASS external menu read only
+PASS register available on protected share
+PASS separate register dialog
+PASS registration opt in
+PASS registration opt in
+PASS register requires confirmation
+PASS consent separate from remember
+PASS cancel registration keeps protection
+PASS registered share cannot edit or stop
 PASS settings navigation
 PASS selection retained after settings
 PASS account enabled after folder

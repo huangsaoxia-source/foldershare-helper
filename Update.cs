@@ -92,7 +92,7 @@ partial class Window{
         var release=pending;pending=null;
         using(var d=new Form{Text="网络盘助手  ·  发现新版本",Font=Font,ClientSize=new Size(515,427),BackColor=Color.White,StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
             var title=new Label{Text="可更新至 "+DisplayRelease(release),Font=new Font(Font.FontFamily,16,FontStyle.Bold),ForeColor=Teal,AutoSize=true,Location=new Point(21,18)};
-            var summary=new Label{Text="当前 1.0.4"+"    ·    "+release.Date+" 发布    ·    "+(release.Source.Contains("cnb.cool/")?"CNB":"GitHub")+"    ·    签名已验证",ForeColor=Ink};
+            var summary=new Label{Text="当前 1.0.6"+"    ·    "+release.Date+" 发布    ·    "+(release.Source.Contains("cnb.cool/")?"CNB":"GitHub")+"    ·    签名已验证",ForeColor=Ink};
             summary.SetBounds(23,60,474,30);
             var notes=new TextBox{ReadOnly=true,Multiline=true,BackColor=Color.FromArgb(243,247,248),Text=release.Notes.Replace("\r\n","\n").Replace("\n","\r\n"),ScrollBars=ScrollBars.Vertical};
             notes.SetBounds(24,96,467,191);

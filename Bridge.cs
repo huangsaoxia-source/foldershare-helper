@@ -85,6 +85,7 @@ static class Bridge {
             case "stop":Engine.Stop(r.name);return "已停止此共享。账号、文件和其他共享保留。";
             case "details":return Engine.Details(r.name);
             case "private":case "discover":return Profile.Apply(r);
+            case "existingCode":Engine.VerifyExistingCode(r);return "已核验";
             case "verifyCode":Engine.ConfirmCode(r.name,r.user,r.password);return "已核验";
             case "edit":return Engine.Edit(r);
             case "files":return Engine.OpenUsers(r.name);

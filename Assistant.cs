@@ -1,4 +1,6 @@
-﻿using System;
+﻿using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -49,6 +51,51 @@ public partial class Ticket{
     }
 }
 public static partial class Engine{
+    [StructLayout(LayoutKind.Sequential)]
+    struct RightsMap{public uint read,write,execute,all;}
+    [DllImport("advapi32.dll",SetLastError=true)]
+    static extern bool DuplicateToken(IntPtr token,int level,out IntPtr copy);
+    [DllImport("advapi32.dll",SetLastError=true)]
+    static extern bool AccessCheck(byte[] descriptor,IntPtr token,uint access,ref RightsMap map,IntPtr privileges,ref uint length,out uint granted,out bool allowed);
+    static bool ListShare(IntPtr sd,WindowsIdentity identity){
+        if(sd==IntPtr.Zero)throw new Exception("无法读取共享权限，请在 Windows 检查权限。");
+        var bytes=new byte[GetSecurityDescriptorLength(sd)];Marshal.Copy(sd,bytes,0,bytes.Length);
+        var descriptor=new RawSecurityDescriptor(bytes,0);
+        // AccessCheck needs an owner and group. Missing values are filled in memory only.
+        var system=new SecurityIdentifier(WellKnownSidType.LocalSystemSid,null);
+        if(descriptor.Owner==null)descriptor.Owner=system;
+        if(descriptor.Group==null)descriptor.Group=system;
+        var buffer=new byte[descriptor.BinaryLength];descriptor.GetBinaryForm(buffer,0);
+        IntPtr copy;if(!DuplicateToken(identity.Token,2,out copy))throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+        try{
+            var map=new RightsMap{read=0x120089,write=0x120116,execute=0x1200a0,all=0x1f01ff};
+            uint length=4096,granted;bool allowed;
+            var privileges=Marshal.AllocHGlobal((int)length);
+            try{
+                if(!AccessCheck(buffer,copy,1,ref map,privileges,ref length,out granted,out allowed))throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                return allowed&&(granted&1)==1;
+            }finally{Marshal.FreeHGlobal(privileges);}
+        }finally{CloseHandle(copy);}
+    }
+    public static void VerifyExistingCode(Request request){
+        Ticket.CheckName(request.name);
+        if(request.create||request.password.Length==0||request.password.Length>256||request.password.Contains("\0")||!ValidName(request.user))throw new Exception("请填写本机已有的非管理员账号和原密码。");
+        IntPtr info;Check(NetShareGetInfo(null,request.name,502,out info));
+        try{
+            var share=(ShareInfo)Marshal.PtrToStructure(info,typeof(ShareInfo));
+            if(share.type!=0||String.IsNullOrWhiteSpace(share.path)||!share.path.Equals(request.folder,StringComparison.OrdinalIgnoreCase))
+                throw new Exception("无法核对共享目录或路径已更改。请刷新后重试。");
+            bool created=false;SecurityIdentifier sid=null;
+            using(var id=Authenticate(new Request{user=request.user,password=request.password,create=false},ref created,ref sid)){
+                var admins=new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid,null);
+                if(sid.Value.EndsWith("-500")||id.Groups==null||id.Groups.Contains(admins))throw new Exception("请使用非管理员的专用访问账号，不能分享管理员密码。");
+                if(!ListShare(share.sd,id))throw new Exception("该账号没有列出此共享的权限。请核对账号，未更改授权。");
+                using(id.Impersonate())
+                using(var h=CreateFile(share.path,1,7,IntPtr.Zero,3,0x02000000,IntPtr.Zero))
+                    if(h.IsInvalid)throw new Exception("该账号无法打开这个目录，请检查文件夹安全权限。未更改授权。");
+            }
+        }finally{NetApiBufferFree(info);}
+    }
     public static void ConfirmCode(string name,string user,string password){
         if(Field(name,"User")!=user||!Live(name,Field(name,"Path"),user))throw new Exception("共享记录已变化。");
         var r=new Request{user=user,password=password};SecurityIdentifier sid=null;bool made=false;
@@ -81,10 +128,54 @@ partial class Window {
         changing=true;path.Text=t.Path;changing=false;user.Text=t.User;password.Text=t.Secret;alternate=t.Alternate;
         Note(t.Secret.Length==0?"已识别地址。保存过匹配凭据可直接映射，否则请填写密码。":"已填入分享码中的密码。请确认来源可信，再点映射。");
     }
+    bool ExistingCode(Item item,Ticket t,out string pw,bool register=false){
+        pw="";
+        using(var d=new Form{Text=register?"接管已有共享":"原有共享 · 验证并复制",StartPosition=FormStartPosition.CenterParent,ClientSize=new Size(504,register?458:416),Font=Font,BackColor=Color.White,FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false}){
+            var heading=new Label{Text="分享「"+item.key+"」",Font=new Font(Font.FontFamily,13,FontStyle.Bold),ForeColor=Ink,AutoEllipsis=true,UseMnemonic=false};
+            heading.SetBounds(22,18,458,34);
+            var location=new TextBox{Text=item.path,ReadOnly=true,BorderStyle=BorderStyle.None,BackColor=Color.White,ForeColor=Muted};
+            location.SetBounds(24,55,456,26);
+            var a=new Label{Text="本机已有的共享账号",ForeColor=Ink};a.SetBounds(22,95,460,25);
+            var u=new TextBox{MaxLength=20};u.SetBounds(24,122,456,28);
+            var b=new Label{Text="访问密码",ForeColor=Ink};b.SetBounds(22,165,460,25);
+            var key=new TextBox{MaxLength=256,UseSystemPasswordChar=true};key.SetBounds(24,192,456,28);
+            var warning=new Label{Text="持码人能还原密码，也可能访问这个账号有权访问的其他目录。请只使用专用非管理员账号。",Padding=new Padding(10,7,10,4),BackColor=Color.FromArgb(255,245,224),ForeColor=Color.FromArgb(132,69,20)};
+            warning.SetBounds(24,239,456,68);
+            var consent=new CheckBox{Text="已核对共享范围，只发给可信的人"};consent.SetBounds(24,314,456,27);
+            var save=new CheckBox{Text="在此 Windows 用户下加密记住密码",Visible=register};
+            save.SetBounds(24,348,456,27);
+            if(register){
+                heading.Text="接管「"+item.key+"」";
+                warning.Text="只登记此共享的访问账号，不改密码或权限，不停止共享，不断开用户。请使用已有访问权限的非管理员账号。";
+                consent.Text="我确认登记此共享，保留所有现有连接";
+            }else if(item.registered){
+                u.Text=item.account;u.ReadOnly=true;key.Text=Registration.Load(item,true);
+                a.Text="已登记账号（更换账号请先取消接管）";
+            }
+            int y=register?398:358;
+            var cancel=new Button{Text="取消",DialogResult=DialogResult.Cancel,FlatStyle=FlatStyle.Flat};cancel.SetBounds(217,y,96,40);
+            var yes=new Button{Text=register?"验证并接管":"验证并复制",Enabled=false,DialogResult=DialogResult.OK,FlatStyle=FlatStyle.Flat};yes.SetBounds(324,y,156,40);
+            cancel.FlatAppearance.BorderSize=yes.FlatAppearance.BorderSize=0;PaintButton(cancel,false);PaintButton(yes,false);
+            EventHandler change=(s,e)=>{yes.Enabled=consent.Checked&&u.Text.Trim().Length>0&&key.Text.Length>0;PaintButton(yes,yes.Enabled);};
+            u.TextChanged+=(s,e)=>{key.Clear();consent.Checked=false;change(s,e);};
+            key.TextChanged+=change;consent.CheckedChanged+=change;
+            d.Controls.AddRange(new Control[]{heading,location,a,u,b,key,warning,save,consent,cancel,yes});
+            d.CancelButton=cancel;d.AcceptButton=yes;d.Shown+=(s,e)=>u.Focus();
+            if(d.ShowDialog(this)!=DialogResult.OK)return false;
+            t.User=u.Text.Trim();pw=key.Text;
+            bool rememberRegistration=register&&save.Checked;
+            key.Clear();
+            Bridge.Ask(new Request{op="existingCode",name=item.key,folder=item.path,user=t.User,password=pw});
+            if(register)Registration.Save(item,t.User,rememberRegistration?pw:"");
+        }
+        return true;
+    }
     void CopyCode(Item item,Ticket t){
         string pw="";
-        if(withSecret.Enabled&&withSecret.Checked){
-            if(!item.own||String.IsNullOrEmpty(item.account))throw new Exception("原有共享只能复制不含密码的分享码。");
+        if(withSecret.Enabled&&withSecret.Checked&&!item.own){
+            if(!ExistingCode(item,t,out pw))return;
+        }else if(withSecret.Enabled&&withSecret.Checked){
+            if(String.IsNullOrEmpty(item.account))throw new Exception("未找到访问账号。");
             if(!Ask("拿到分享码的人都能读出密码，并可能访问这个账号有权打开的其他共享。剪贴板历史或同步也可能保留它。\r\n只可发送给可信的人，不要使用个人登录密码。仍要复制吗？"))return;
             if(account.Text.Equals(t.User,StringComparison.OrdinalIgnoreCase))pw=secret.Text;
             if(pw==""){
@@ -98,7 +189,7 @@ partial class Window {
             Bridge.Ask(new Request{op="verifyCode",name=item.key,user=t.User,password=pw});
         }
         var code=t.Bundle(pw,t.Host==Environment.MachineName?Ticket.LocalAlternate():"");
-        Clipboard.SetDataObject(code,true,6,80);if(pw!=""&&!store.Checked)secret.Clear();
+        Clipboard.SetDataObject(code,true,6,80);if(item.own&&pw!=""&&!store.Checked)secret.Clear();
         Note(pw!=""?"已复制含密码的分享码，仅限私发。":"已复制分享码，不含密码。");
     }
     async void VerifyRow(ListViewItem v,Item r){

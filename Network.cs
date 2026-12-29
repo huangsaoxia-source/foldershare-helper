@@ -13,7 +13,7 @@ using Microsoft.Win32;
 
 public class Item{
     public string key,path,source,mode,state,account;
-    public bool own;
+    public bool own,registered;
     public string[] Cells(bool share){return share?new[]{key,path,mode,source,state}:new[]{key,path,state,mode,source};}
 }
 public static partial class Engine{
